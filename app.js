@@ -37,3 +37,11 @@ app.get('/status', (req, res) => {
     memory: process.memoryUsage()
   });
 });
+
+app.get('/status', (req, res) => {
+  res.json({ 
+    status: 'running',
+    uptime: process.uptime(),
+    memory: process.memoryUsage()
+  });
+});
