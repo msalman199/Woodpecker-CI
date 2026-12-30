@@ -21,3 +21,11 @@ if (require.main === module) {
 }
 
 module.exports = app;
+
+// Add a new endpoint
+app.get('/version', (req, res) => {
+  res.json({ 
+    version: '1.0.1',
+    build: process.env.CI_BUILD_NUMBER || 'local'
+  });
+});
