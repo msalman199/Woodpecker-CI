@@ -1,0 +1,439 @@
+Lab 6: Using Woodpecker CI Plugins for Integrations
+Objectives
+By the end of this lab, students will be able to:
+
+Install and configure Woodpecker CI on a Linux machine using Docker Compose
+Understand the plugin architecture of Woodpecker CI and how plugins are invoked as pipeline steps
+Configure integration plugins for Docker builds, AWS CLI operations, and Google Cloud SDK operations
+Build and execute a multi-step CI/CD pipeline that chains build, test, and deployment simulation steps
+Diagnose and resolve common plugin configuration issues using a structured troubleshooting workflow
+Prerequisites
+Before starting this lab, students should have:
+
+Basic understanding of Linux command line operations
+Familiarity with Git version control system
+Basic knowledge of Docker containers and Dockerfiles
+Understanding of CI/CD concepts and pipeline stages
+Basic knowledge of YAML syntax
+Familiarity with cloud service concepts (AWS/GCP), though no real cloud account is required
+This lab uses a Linux machine (Ubuntu 20.04/22.04) with root or sudo access. All required tools are installed during the lab. The exact install commands are provided in Task 1; no pre-installed software is assumed.
+
+Task 1: Environment Preparation and Woodpecker CI Installation
+Subtask 1.1: System Update and Docker Installation
+# Update system packages
+sudo apt update && sudo apt upgrade -y
+
+# Install essential tools
+sudo apt install -y curl wget git unzip jq software-properties-common apt-transport-https ca-certificates gnupg lsb-release
+
+# Install Docker Engine
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /usr/share/keyrings/docker-archive-keyring.gpg
+
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/docker-archive-keyring.gpg] https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
+
+# Add current user to docker group so docker can run without sudo
+sudo usermod -aG docker $USER
+newgrp docker
+
+# Start and enable Docker service
+sudo systemctl start docker
+sudo systemctl enable docker
+
+# Verify Docker installation
+docker --version
+docker compose version
+Deliverable: docker --version prints a Docker version (20.x or higher) and docker compose version prints the Compose plugin version. If docker commands still require sudo, log out and back in to apply the group membership change.
+
+Subtask 1.2: Install and Start Woodpecker CI
+# Create directory for Woodpecker CI
+mkdir -p ~/woodpecker-ci
+cd ~/woodpecker-ci
+
+# Create docker-compose.yml for Woodpecker CI server and agent
+cat > docker-compose.yml << 'EOF'
+version: '3.8'
+
+services:
+  woodpecker-server:
+    image: woodpeckerci/woodpecker-server:latest
+    ports:
+      - "8000:8000"
+      - "9000:9000"
+    volumes:
+      - woodpecker-server-data:/var/lib/woodpecker/
+    environment:
+      - WOODPECKER_OPEN=true
+      - WOODPECKER_HOST=http://localhost:8000
+      - WOODPECKER_GITHUB=false
+      - WOODPECKER_GITEA=false
+      - WOODPECKER_GITLAB=false
+      - WOODPECKER_BITBUCKET=false
+      - WOODPECKER_LOCAL=true
+      - WOODPECKER_LOCAL_ROOT_URL=http://localhost:8000
+      - WOODPECKER_ADMIN=admin
+      - WOODPECKER_AGENT_SECRET=supersecretagenttoken
+
+  woodpecker-agent:
+    image: woodpeckerci/woodpecker-agent:latest
+    command: agent
+    restart: always
+    depends_on:
+      - woodpecker-server
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - WOODPECKER_SERVER=woodpecker-server:9000
+      - WOODPECKER_AGENT_SECRET=supersecretagenttoken
+      - WOODPECKER_MAX_WORKFLOWS=4
+
+volumes:
+  woodpecker-server-data:
+EOF
+
+# Start Woodpecker CI services
+docker compose up -d
+
+# Wait for services to initialize
+sleep 20
+
+# Confirm containers are running
+docker compose ps
+# Verify the server responds and inspect logs
+curl -sf http://localhost:8000 > /dev/null && echo "Woodpecker server is reachable" || echo "Server still starting, check logs"
+
+docker compose logs --tail=30 woodpecker-server
+docker compose logs --tail=30 woodpecker-agent
+Deliverable: docker compose ps shows both woodpecker-server and woodpecker-agent in an Up/running state, and the curl check prints Woodpecker server is reachable. This confirms the CI server and its agent (which executes plugin-based steps) are operational.
+
+Task 2: Configure Integration Tooling and a Sample Application
+Subtask 2.1: Install AWS CLI and Google Cloud SDK
+# Install AWS CLI v2
+cd ~
+curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
+unzip -o awscliv2.zip
+sudo ./aws/install --update
+
+# Verify AWS CLI installation
+aws --version
+
+# Configure AWS CLI with example (non-functional) credentials for local testing
+mkdir -p ~/.aws
+cat > ~/.aws/credentials << 'EOF'
+[default]
+aws_access_key_id = AKIAIOSFODNN7EXAMPLE
+aws_secret_access_key = wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
+EOF
+
+cat > ~/.aws/config << 'EOF'
+[default]
+region = us-east-1
+output = json
+EOF
+
+# Install Google Cloud SDK
+sudo mkdir -p /usr/share/keyrings
+curl https://packages.cloud.google.com/apt/doc/apt-key.gpg | sudo gpg --dearmor -o /usr/share/keyrings/cloud.google.gpg
+
+echo "deb [signed-by=/usr/share/keyrings/cloud.google.gpg] https://packages.cloud.google.com/apt cloud-sdk main" | sudo tee /etc/apt/sources.list.d/google-cloud-sdk.list
+
+sudo apt update
+sudo apt install -y google-cloud-cli
+
+# Verify installation
+gcloud version
+Deliverable: aws --version prints aws-cli/2.x and gcloud version prints the installed Google Cloud SDK component versions. These CLIs back the AWS and GCP integration steps used later in the pipeline.
+
+Subtask 2.2: Create the Sample Application and Woodpecker Pipeline
+# Create a sample Node.js application
+mkdir -p ~/sample-app
+cd ~/sample-app
+
+cat > package.json << 'EOF'
+{
+  "name": "woodpecker-sample-app",
+  "version": "1.0.0",
+  "description": "Sample application for Woodpecker CI plugin testing",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "test": "node test.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  }
+}
+EOF
+
+cat > app.js << 'EOF'
+const express = require('express');
+const app = express();
+const port = process.env.PORT || 3000;
+
+app.get('/', (req, res) => {
+  res.json({ message: 'Hello from Woodpecker CI!', version: '1.0.0' });
+});
+
+app.get('/health', (req, res) => {
+  res.json({ status: 'healthy', timestamp: new Date().toISOString() });
+});
+
+if (require.main === module) {
+  app.listen(port, () => {
+    console.log(`Server running on port ${port}`);
+  });
+}
+
+module.exports = app;
+EOF
+
+cat > test.js << 'EOF'
+const app = require('./app');
+
+function runTests() {
+  console.log('Running tests...');
+
+  if (typeof app === 'object' || typeof app === 'function') {
+    console.log('PASS: App module loads correctly');
+  } else {
+    console.log('FAIL: App module failed to load');
+    process.exit(1);
+  }
+
+  console.log('All tests passed!');
+}
+
+runTests();
+EOF
+
+cat > Dockerfile << 'EOF'
+FROM node:18-alpine
+
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm install --omit=dev
+
+COPY . .
+
+EXPOSE 3000
+
+CMD ["npm", "start"]
+EOF
+
+cat > .dockerignore << 'EOF'
+node_modules
+npm-debug.log
+.git
+.gitignore
+README.md
+Dockerfile
+.dockerignore
+EOF
+
+# Initialize git repository
+git init -q
+git add .
+git commit -q -m "Initial commit: sample app"
+
+# Install dependencies locally and confirm the test script runs
+npm install --silent
+npm test
+Deliverable: npm test prints Running tests..., PASS: App module loads correctly, and All tests passed!. This confirms the sample application is functional before it is wrapped into a CI pipeline.
+
+Now create the Woodpecker pipeline definition that chains build, test, and integration steps:
+
+mkdir -p ~/sample-app/.woodpecker
+
+cat > ~/sample-app/.woodpecker/pipeline.yml << 'EOF'
+when:
+  branch: main
+
+steps:
+  build-and-test:
+    image: node:18-alpine
+    commands:
+      - echo "Installing dependencies..."
+      - npm install
+      - echo "Running tests..."
+      - npm test
+      - echo "Build and test completed successfully"
+
+  docker-build:
+    image: plugins/docker
+    settings:
+      repo: woodpecker-sample-app
+      tags:
+        - latest
+        - ${CI_COMMIT_SHA:0:8}
+      dockerfile: Dockerfile
+      dry_run: true
+    when:
+      event: push
+
+  aws-integration:
+    image: amazon/aws-cli:2.13.0
+    entrypoint: ["/bin/sh", "-c"]
+    commands:
+      - aws --version
+      - echo "AWS CLI available in pipeline"
+      - echo "Simulating: aws ecr describe-repositories --region us-east-1"
+      - echo "Simulating: aws ecs update-service --cluster prod --service sample-app --force-new-deployment"
+    environment:
+      - AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE
+      - AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
+      - AWS_DEFAULT_REGION=us-east-1
+    when:
+      event: push
+      branch: main
+
+  gcp-integration:
+    image: google/cloud-sdk:alpine
+    commands:
+      - gcloud version
+      - echo "Google Cloud SDK available in pipeline"
+      - echo "Simulating: gcloud builds submit --tag gcr.io/PROJECT_ID/sample-app:${CI_COMMIT_SHA:0:8}"
+      - echo "Simulating: gcloud run deploy sample-app --image gcr.io/PROJECT_ID/sample-app:${CI_COMMIT_SHA:0:8} --region us-central1"
+    when:
+      event: push
+      branch: main
+
+  notify:
+    image: alpine:3.18
+    commands:
+      - echo "Pipeline completed"
+      - echo "Build number: ${CI_BUILD_NUMBER}"
+      - echo "Commit: ${CI_COMMIT_SHA}"
+      - echo "Branch: ${CI_COMMIT_BRANCH}"
+    when:
+      status: [success, failure]
+EOF
+
+git add .woodpecker/pipeline.yml
+git commit -q -m "Add Woodpecker CI pipeline with Docker, AWS, and GCP plugin steps"
+Deliverable: the file ~/sample-app/.woodpecker/pipeline.yml exists, is committed to git, and contains five named steps (build-and-test, docker-build, aws-integration, gcp-integration, notify). git log --oneline shows two commits.
+
+Task 3: Execute the Pipeline Locally and Troubleshoot Plugin Failures
+Since this lab environment does not have Woodpecker connected to a live Git forge (GitHub/Gitea/GitLab), pipeline steps are validated by running each step's container exactly as Woodpecker's agent would, using docker run. This lets you confirm every plugin step works before wiring it to a real repository trigger.
+
+Subtask 3.1: Run Each Pipeline Step as Woodpecker's Agent Would
+cd ~/sample-app
+
+echo "=== Step 1: build-and-test ==="
+docker run --rm -v "$PWD":/app -w /app node:18-alpine sh -c "npm install --silent && npm test"
+
+echo "=== Step 2: docker-build ==="
+docker build -t woodpecker-sample-app:latest -t woodpecker-sample-app:$(git rev-parse --short HEAD) .
+docker images | grep woodpecker-sample-app
+
+echo "=== Step 3: aws-integration ==="
+docker run --rm \
+  -e AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE \
+  -e AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY \
+  -e AWS_DEFAULT_REGION=us-east-1 \
+  amazon/aws-cli:2.13.0 --version
+
+echo "=== Step 4: gcp-integration ==="
+docker run --rm google/cloud-sdk:alpine gcloud version
+
+echo "=== Step 5: notify ==="
+docker run --rm -e CI_BUILD_NUMBER=1 -e CI_COMMIT_SHA=$(git rev-parse HEAD) -e CI_COMMIT_BRANCH=main alpine:3.18 sh -c \
+  'echo "Pipeline completed"; echo "Build number: $CI_BUILD_NUMBER"; echo "Commit: $CI_COMMIT_SHA"; echo "Branch: $CI_COMMIT_BRANCH"'
+Then validate the built image actually serves traffic:
+
+docker run -d --name test-app -p 3001:3000 woodpecker-sample-app:latest
+sleep 3
+
+curl -s http://localhost:3001/ | jq .
+curl -s http://localhost:3001/health | jq .
+
+docker stop test-app
+docker rm test-app
+Deliverable: each of the five echo "=== Step ... ===" blocks completes without a non-zero exit code; npm test reports all tests passed inside the container; docker images lists woodpecker-sample-app with both the latest and short-SHA tags; and the two curl | jq commands print JSON containing "message": "Hello from Woodpecker CI!" and "status": "healthy" respectively.
+
+Subtask 3.2: Diagnose and Fix Three Injected Plugin Failures
+Deliberately break and then repair three common plugin misconfigurations to practice troubleshooting.
+
+Failure 1: Docker socket permission error
+
+# Simulate the failure: revoke docker group access in a fresh shell would cause this,
+# but on shared systems it commonly appears as:
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock docker:24-cli docker ps
+If this errors with permission denied while trying to connect to the Docker daemon socket, apply the fix:
+
+# Fix: ensure the docker socket is accessible to the invoking user/container
+sudo chmod 666 /var/run/docker.sock
+sudo systemctl restart docker
+
+# Re-test
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock docker:24-cli docker ps
+Failure 2: Missing AWS credentials in the plugin step
+
+# Simulate the failure: run the AWS step without credentials
+docker run --rm amazon/aws-cli:2.13.0 sts get-caller-identity
+This fails with Unable to locate credentials. Fix it by supplying credentials as environment variables, exactly as the pipeline step does:
+
+docker run --rm \
+  -e AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE \
+  -e AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY \
+  -e AWS_DEFAULT_REGION=us-east-1 \
+  amazon/aws-cli:2.13.0 configure list
+Deliverable: aws configure list output shows access_key and secret_key sourced from environment variables (env) rather than <not set>, confirming the credential-passing mechanism used in the pipeline step is correct.
+
+Failure 3: GCP step missing an active project
+
+# Simulate the failure
+docker run --rm google/cloud-sdk:alpine gcloud config get-value project
+This returns (unset) and, in a real deployment step, would cause The required property [project] is not currently set. Fix it by setting the project explicitly:
+
+docker run --rm google/cloud-sdk:alpine sh -c \
+  "gcloud config set project my-demo-project && gcloud config get-value project"
+Deliverable: the corrected command prints my-demo-project, confirming that pipeline steps using gcloud must explicitly set project (via gcloud config set project or the CLOUDSDK_CORE_PROJECT environment variable) rather than relying on an implicit default.
+
+Subtask 3.3: Record Findings in a Troubleshooting Log
+mkdir -p ~/woodpecker-ci
+cat > ~/woodpecker-ci/troubleshooting-log.md << 'EOF'
+# Woodpecker CI Plugin Troubleshooting Log
+
+## Issue 1: Docker socket permission denied
+- Symptom: "permission denied while trying to connect to the Docker daemon socket"
+- Root cause: invoking user/container lacked access to /var/run/docker.sock
+- Fix: chmod 666 /var/run/docker.sock and restart the docker service;
+  in production, add the agent's runtime user to the docker group instead of
+  loosening socket permissions.
+- Verified: docker ps executed successfully inside a container after the fix.
+
+## Issue 2: AWS credentials not found
+- Symptom: "Unable to locate credentials" when running aws CLI commands
+- Root cause: AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY not passed to the container
+- Fix: pass credentials as environment variables on the pipeline step
+  (in production, use Woodpecker secrets via from_secret instead of literal values)
+- Verified: aws configure list showed credentials sourced from "env".
+
+## Issue 3: GCP project not set
+- Symptom: gcloud config get-value project returns (unset)
+- Root cause: no default project configured for the gcloud SDK in the container
+- Fix: gcloud config set project <project-id> before running deployment commands
+- Verified: gcloud config get-value project returned the expected project id.
+
+## General Lessons
+- Every plugin step in Woodpecker runs inside its own container: any credential,
+  socket, or configuration must be explicitly supplied to that step; nothing is
+  inherited from the host except what is mounted or passed as environment variables.
+- Use dry_run: true on the Docker plugin while validating pipeline logic to avoid
+  pushing unintended images to a registry.
+- Prefer Woodpecker secrets (from_secret) over hardcoded credentials in committed
+  YAML files for anything beyond local lab testing.
+EOF
+
+cat ~/woodpecker-ci/troubleshooting-log.md
+Deliverable: ~/woodpecker-ci/troubleshooting-log.md exists and documents all three issues, their root causes, their fixes, and how each fix was verified, as printed by the final cat command.
+
+Expected Outcomes
+A running Woodpecker CI server and agent (via Docker Compose) with a committed pipeline definition containing Docker, AWS, and GCP plugin-style steps
+A verified, working sample Node.js application, containerized and confirmed to serve HTTP responses when run from the pipeline's build artifact
+A written troubleshooting log demonstrating diagnosis and resolution of three realistic plugin configuration failures (Docker socket permissions, missing AWS credentials, unset GCP project)
+Conclusion
+In this lab, you installed and configured Woodpecker CI using Docker Compose, built a sample Node.js application with a Dockerfile and test suite, and authored a multi-step Woodpecker pipeline that integrates Docker image builds, AWS CLI operations, and Google Cloud SDK operations as distinct plugin-style steps. By executing each pipeline step manually with docker run in the same way Woodpecker's agent would, you validated that the build, test, and integration stages work correctly before ever connecting a live Git forge trigger. You then deliberately reproduced and resolved three common plugin failures â Docker socket permission errors, missing AWS credentials, and an unset GCP project â and documented the root cause and fix for each in a troubleshooting log. Going forward, you can extend this pipeline by connecting Woodpecker to a real Git forge (GitHub, Gitea, or GitLab), replacing the hardcoded example credentials with Woodpecker secrets, and adding real (non-dry-run) registry pushes and cloud deployments once valid cloud credentials are available.
