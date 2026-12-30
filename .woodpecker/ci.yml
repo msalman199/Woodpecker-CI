@@ -1,14 +1,15 @@
 pipeline:
-  # Install dependencies and run tests
   test:
     image: node:18-alpine
+    environment:
+      - NODE_ENV=test
+      - DATABASE_URL=${DATABASE_URL}
     commands:
       - npm install
       - npm test
     when:
       event: [push, pull_request]
 
-  # Build Docker image
   build:
     image: plugins/docker
     settings:
@@ -17,12 +18,11 @@ pipeline:
         - latest
         - ${CI_COMMIT_SHA:0:8}
       dockerfile: Dockerfile
-      dry_run: true  # Set to false when you have a registry
+      dry_run: true
     when:
       event: push
       branch: main
 
-  # Notification step
   notify:
     image: alpine:latest
     commands:
@@ -30,5 +30,6 @@ pipeline:
       - echo "Commit: ${CI_COMMIT_SHA}"
       - echo "Branch: ${CI_COMMIT_BRANCH}"
       - echo "Build Number: ${CI_BUILD_NUMBER}"
+      - echo "Environment: ${NODE_ENV}"
     when:
       status: [success, failure]
