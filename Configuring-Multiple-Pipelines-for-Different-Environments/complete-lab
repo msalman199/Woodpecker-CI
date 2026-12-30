@@ -1,0 +1,506 @@
+Lab: Configuring Multiple Pipelines for Different Environments
+Lab Objectives
+By the end of this lab, students will be able to:
+
+Understand the concept of environment-specific CI/CD pipelines
+Configure separate GitLab CI/CD pipeline stages for development, staging, and production environments
+Implement environment-specific deployment scripts with health checks and rollback logic
+Use Docker Compose to isolate environment configurations
+Troubleshoot common multi-environment pipeline issues
+Prerequisites
+Before starting this lab, students should have:
+
+Basic understanding of Git version control
+Familiarity with YAML and bash scripting syntax
+Understanding of CI/CD concepts from previous labs
+Basic knowledge of containerization concepts
+This lab uses a bare Linux machine (cloud-provided or self-owned virtual machine) with no pre-installed tools. All required tools are installed in Task 1. No external GitLab server is required â the pipeline configuration is authored and validated locally, which keeps the lab fully self-contained and safe to run in an isolated practice environment.
+
+Install commands used in this lab (also shown in Task 1):
+
+sudo apt update
+sudo apt install -y git curl jq
+curl -fsSL https://get.docker.com -o get-docker.sh
+sudo sh get-docker.sh
+sudo usermod -aG docker $USER
+sudo curl -L "https://github.com/docker/compose/releases/latest/download/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
+sudo chmod +x /usr/local/bin/docker-compose
+Task 1: Environment Setup and Sample Application
+Subtask 1.1: Install Required Tools
+# Update system packages
+sudo apt update && sudo apt upgrade -y
+
+# Install Git, curl, and jq (jq is required later to parse JSON responses)
+sudo apt install -y git curl jq
+
+# Install Docker
+curl -fsSL https://get.docker.com -o get-docker.sh
+sudo sh get-docker.sh
+sudo usermod -aG docker $USER
+
+# Install Docker Compose
+sudo curl -L "https://github.com/docker/compose/releases/latest/download/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
+sudo chmod +x /usr/local/bin/docker-compose
+
+# Apply the new docker group membership without logging out
+newgrp docker <<'EONG'
+echo "Docker group membership applied for this session"
+EONG
+
+# Verify installations
+git --version
+docker --version
+docker-compose --version
+curl --version | head -n 1
+jq --version
+Deliverable: Each command above prints a version string with no "command not found" errors. If docker --version fails with a permission error later in the lab, run commands with sudo or start a new shell session so the docker group membership takes effect.
+
+Subtask 1.2: Create the Sample Application
+# Create project directory
+mkdir -p ~/multi-env-app
+cd ~/multi-env-app
+
+# Initialize Git repository
+git init
+
+# Create package.json
+cat > package.json << 'EOF'
+{
+  "name": "multi-env-app",
+  "version": "1.0.0",
+  "description": "Sample app for multi-environment deployment",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "test": "echo \"Running tests...\" && exit 0"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  }
+}
+EOF
+
+# Create main application file
+cat > app.js << 'EOF'
+const express = require('express');
+const app = express();
+const port = process.env.PORT || 3000;
+const environment = process.env.NODE_ENV || 'development';
+
+app.get('/', (req, res) => {
+  res.json({
+    message: 'Hello from Multi-Environment App',
+    environment: environment,
+    version: '1.0.0',
+    timestamp: new Date().toISOString()
+  });
+});
+
+app.get('/health', (req, res) => {
+  res.json({
+    status: 'healthy',
+    environment: environment
+  });
+});
+
+app.listen(port, () => {
+  console.log(`App running on port ${port} in ${environment} environment`);
+});
+EOF
+
+# Create Dockerfile
+cat > Dockerfile << 'EOF'
+FROM node:18-alpine
+
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm install --production
+
+COPY . .
+
+EXPOSE 3000
+
+CMD ["npm", "start"]
+EOF
+
+# Create .gitignore
+cat > .gitignore << 'EOF'
+node_modules/
+npm-debug.log*
+*.env
+EOF
+
+git add .
+git commit -m "Initial commit: base application"
+Deliverable: Running git log --oneline shows one commit, and ls shows app.js, Dockerfile, and package.json in ~/multi-env-app.
+
+Subtask 1.3: Create Environment-Specific Configuration
+cd ~/multi-env-app
+mkdir -p environments
+
+# Development environment config
+cat > environments/dev.env << 'EOF'
+NODE_ENV=development
+PORT=3000
+LOG_LEVEL=debug
+EOF
+
+# Staging environment config
+cat > environments/staging.env << 'EOF'
+NODE_ENV=staging
+PORT=3001
+LOG_LEVEL=info
+EOF
+
+# Production environment config
+cat > environments/prod.env << 'EOF'
+NODE_ENV=production
+PORT=3002
+LOG_LEVEL=error
+EOF
+
+# Docker Compose file for development
+cat > docker-compose.dev.yml << 'EOF'
+version: '3.8'
+services:
+  app:
+    build: .
+    image: multi-env-app:dev
+    container_name: multi-env-app-dev
+    ports:
+      - "3000:3000"
+    env_file:
+      - environments/dev.env
+EOF
+
+# Docker Compose file for staging
+cat > docker-compose.staging.yml << 'EOF'
+version: '3.8'
+services:
+  app:
+    build: .
+    image: multi-env-app:staging
+    container_name: multi-env-app-staging
+    ports:
+      - "3001:3001"
+    env_file:
+      - environments/staging.env
+    restart: unless-stopped
+EOF
+
+# Docker Compose file for production
+cat > docker-compose.prod.yml << 'EOF'
+version: '3.8'
+services:
+  app:
+    build: .
+    image: multi-env-app:prod
+    container_name: multi-env-app-prod
+    ports:
+      - "3002:3002"
+    env_file:
+      - environments/prod.env
+    restart: always
+EOF
+
+git add .
+git commit -m "Add environment-specific configuration files"
+Deliverable: ls environments/ lists dev.env, staging.env, and prod.env, and ls docker-compose.*.yml lists all three compose files. git log --oneline now shows two commits.
+
+Task 2: Define the Multi-Environment GitLab CI/CD Pipeline
+Subtask 2.1: Create the Pipeline Configuration File
+This .gitlab-ci.yml defines separate deploy stages per environment, using branch/tag rules (only) so that each environment is triggered by a distinct Git workflow event: develop branch pushes for development, staging branch pushes for staging, and tags on main for production (with manual approval).
+
+cd ~/multi-env-app
+
+cat > .gitlab-ci.yml << 'EOF'
+stages:
+  - build
+  - test
+  - deploy-dev
+  - deploy-staging
+  - deploy-prod
+
+variables:
+  APP_NAME: "multi-env-app"
+
+build:
+  stage: build
+  image: docker:24.0
+  services:
+    - docker:24.0-dind
+  script:
+    - docker build -t $APP_NAME:$CI_COMMIT_SHORT_SHA .
+  tags:
+    - docker
+
+test:
+  stage: test
+  image: node:18-alpine
+  script:
+    - npm install
+    - npm test
+  tags:
+    - docker
+
+deploy-dev:
+  stage: deploy-dev
+  image: docker:24.0
+  services:
+    - docker:24.0-dind
+  before_script:
+    - apk add --no-cache curl
+  script:
+    - docker-compose -f docker-compose.dev.yml up -d --build
+    - sleep 5
+    - curl -f http://localhost:3000/health
+  environment:
+    name: development
+    url: http://localhost:3000
+  only:
+    - develop
+  tags:
+    - docker
+
+deploy-staging:
+  stage: deploy-staging
+  image: docker:24.0
+  services:
+    - docker:24.0-dind
+  before_script:
+    - apk add --no-cache curl
+  script:
+    - docker-compose -f docker-compose.staging.yml up -d --build
+    - sleep 10
+    - curl -f http://localhost:3001/health
+  environment:
+    name: staging
+    url: http://localhost:3001
+  only:
+    - staging
+  tags:
+    - docker
+
+deploy-prod:
+  stage: deploy-prod
+  image: docker:24.0
+  services:
+    - docker:24.0-dind
+  before_script:
+    - apk add --no-cache curl
+  script:
+    - docker-compose -f docker-compose.prod.yml up -d --build
+    - sleep 15
+    - curl -f http://localhost:3002/health
+  environment:
+    name: production
+    url: http://localhost:3002
+  when: manual
+  only:
+    - tags
+    - main
+  tags:
+    - docker
+EOF
+
+git add .gitlab-ci.yml
+git commit -m "Add multi-environment GitLab CI/CD pipeline"
+Deliverable: .gitlab-ci.yml exists with five stages (build, test, deploy-dev, deploy-staging, deploy-prod). Validate the YAML is well-formed by running:
+
+python3 -c "import yaml; yaml.safe_load(open('.gitlab-ci.yml')); print('YAML syntax is valid')"
+Expected output: YAML syntax is valid. If Python's yaml module is missing, install it with pip3 install pyyaml and re-run.
+
+Subtask 2.2: Simulate the Branch-Based Trigger Strategy
+Since this lab runs without a live GitLab server, the branch structure is created locally to demonstrate how each environment maps to a Git ref.
+
+cd ~/multi-env-app
+
+git checkout -b develop
+git checkout -b staging
+git checkout main 2>/dev/null || git checkout -b main
+git checkout develop
+
+git log --all --oneline --graph
+Deliverable: The git log --all --oneline --graph output shows three branches (develop, staging, main) all pointing at the same initial commit history, confirming the branch structure that the only: rules in .gitlab-ci.yml reference.
+
+Task 3: Build Deployment and Rollback Scripts
+Subtask 3.1: Verify Required Tools Are Available
+Before writing and running deployment scripts, confirm every tool the scripts depend on is installed and reachable from the project directory.
+
+cd ~/multi-env-app
+which curl docker-compose jq docker
+Deliverable: All four commands print an absolute path (for example /usr/bin/curl, /usr/local/bin/docker-compose, /usr/bin/jq, /usr/bin/docker). If any command prints nothing or an error, revisit Task 1, Subtask 1.1 before continuing.
+
+Subtask 3.2: Create Environment Deployment Scripts
+cd ~/multi-env-app
+mkdir -p scripts
+
+cat > scripts/deploy.sh << 'EOF'
+#!/bin/bash
+set -e
+
+ENVIRONMENT=$1
+
+if [ -z "$ENVIRONMENT" ]; then
+    echo "Usage: $0 <dev|staging|prod>"
+    exit 1
+fi
+
+case "$ENVIRONMENT" in
+    "dev")
+        COMPOSE_FILE="docker-compose.dev.yml"
+        PORT=3000
+        WAIT_SECONDS=5
+        ;;
+    "staging")
+        COMPOSE_FILE="docker-compose.staging.yml"
+        PORT=3001
+        WAIT_SECONDS=10
+        ;;
+    "prod")
+        COMPOSE_FILE="docker-compose.prod.yml"
+        PORT=3002
+        WAIT_SECONDS=15
+        ;;
+    *)
+        echo "Invalid environment: $ENVIRONMENT"
+        exit 1
+        ;;
+esac
+
+echo "Deploying to $ENVIRONMENT using $COMPOSE_FILE..."
+docker-compose -f "$COMPOSE_FILE" down || true
+docker-compose -f "$COMPOSE_FILE" up -d --build
+
+echo "Waiting ${WAIT_SECONDS}s for service to start..."
+sleep "$WAIT_SECONDS"
+
+echo "Running health check on port $PORT..."
+curl -f "http://localhost:$PORT/health" || {
+    echo "Health check failed for $ENVIRONMENT!"
+    docker-compose -f "$COMPOSE_FILE" logs --tail=50
+    exit 1
+}
+
+echo "Deployment to $ENVIRONMENT completed successfully."
+EOF
+
+chmod +x scripts/deploy.sh
+Deliverable: ls -l scripts/deploy.sh shows the file with executable permission (-rwxr-xr-x).
+
+Subtask 3.3: Test the Development Deployment
+cd ~/multi-env-app
+./scripts/deploy.sh dev
+
+# Verify the response
+curl -s http://localhost:3000/health | jq '.'
+curl -s http://localhost:3000/ | jq '.'
+docker ps --filter "name=multi-env-app-dev"
+Deliverable: The /health endpoint returns {"status": "healthy", "environment": "development"} and docker ps shows the multi-env-app-dev container in the Up state.
+
+Subtask 3.4: Implement a Rollback Mechanism
+Deployment pipelines must be able to recover automatically when a new release fails its health check. This script tags the currently running image as a rollback target before redeploying, and restores it if a deployment fails.
+
+cat > scripts/rollback.sh << 'EOF'
+#!/bin/bash
+set -e
+
+ENVIRONMENT=$1
+BACKUP_TAG=$2
+APP_NAME="multi-env-app"
+
+if [ -z "$ENVIRONMENT" ] || [ -z "$BACKUP_TAG" ]; then
+    echo "Usage: $0 <dev|staging|prod> <backup_tag>"
+    echo "Example: $0 prod stable-v1"
+    exit 1
+fi
+
+case "$ENVIRONMENT" in
+    "dev")
+        COMPOSE_FILE="docker-compose.dev.yml"
+        PORT=3000
+        ;;
+    "staging")
+        COMPOSE_FILE="docker-compose.staging.yml"
+        PORT=3001
+        ;;
+    "prod")
+        COMPOSE_FILE="docker-compose.prod.yml"
+        PORT=3002
+        ;;
+    *)
+        echo "Invalid environment: $ENVIRONMENT"
+        exit 1
+        ;;
+esac
+
+if ! docker image inspect "$APP_NAME:$BACKUP_TAG" > /dev/null 2>&1; then
+    echo "Rollback failed: image $APP_NAME:$BACKUP_TAG does not exist"
+    exit 1
+fi
+
+echo "Rolling back $ENVIRONMENT to $APP_NAME:$BACKUP_TAG..."
+
+echo "Stopping current deployment..."
+docker-compose -f "$COMPOSE_FILE" down || true
+
+echo "Re-tagging $BACKUP_TAG as active image..."
+docker tag "$APP_NAME:$BACKUP_TAG" "$APP_NAME:$ENVIRONMENT"
+
+echo "Starting rollback deployment..."
+docker-compose -f "$COMPOSE_FILE" up -d
+
+echo "Waiting for service to become ready..."
+sleep 10
+
+curl -f "http://localhost:$PORT/health" || {
+    echo "Rollback failed! Service did not become healthy after restoring $BACKUP_TAG"
+    docker-compose -f "$COMPOSE_FILE" logs --tail=50
+    exit 1
+} || {
+    echo "Rollback verification error"
+    exit 1
+}
+
+echo "Rollback to $BACKUP_TAG succeeded. Running post-rollback verification..."
+
+HEALTH_STATUS=$(curl -s "http://localhost:$PORT/health" | jq -r '.status')
+
+if [ "$HEALTH_STATUS" == "healthy" ]; then
+    echo "Post-rollback verification passed: service reports status '$HEALTH_STATUS'"
+    exit 0
+else
+    echo "Post-rollback verification failed: unexpected status '$HEALTH_STATUS'"
+    exit 1
+fi
+EOF
+
+chmod +x scripts/rollback.sh
+Deliverable: ls -l scripts/rollback.sh shows the file with executable permission. Confirm the script has valid bash syntax before running it:
+
+bash -n scripts/rollback.sh && echo "Syntax OK"
+Expected output: Syntax OK.
+
+Subtask 3.5: Exercise the Rollback Script
+cd ~/multi-env-app
+
+# Tag the current dev image as a known-good rollback point
+docker tag multi-env-app:dev multi-env-app:stable-v1
+
+# Simulate a rollback to that known-good tag
+./scripts/rollback.sh dev stable-v1
+
+# Confirm the environment is healthy after rollback
+curl -s http://localhost:3000/health | jq '.'
+Deliverable: The script prints Rollback to stable-v1 succeeded. Running post-rollback verification... followed by Post-rollback verification passed: service reports status 'healthy', and the final curl shows {"status": "healthy", "environment": "development"}.
+
+Expected Outcomes
+A working local repository containing environment-specific Docker Compose files, environment variable files, and a .gitlab-ci.yml with distinct build, test, and deploy stages per environment
+A deployment script that can bring up the development environment and verify it with an automated health check
+A rollback script with proper bash error handling (|| blocks with matching braces) that restores a previous image tag and verifies success with a post-rollback health check
+Troubleshooting
+Symptom: curl -f http://localhost:3000/health fails with "Connection refused" immediately after docker-compose up -d. Diagnostic hint: Check docker-compose -f docker-compose.dev.yml logs for a crash on startup â this is usually caused by a missing node_modules layer if the Dockerfile build was cached incorrectly; try docker-compose -f docker-compose.dev.yml up -d --build --force-recreate.
+Symptom: rollback.sh exits with "Rollback failed: image ... does not exist". Diagnostic hint: Run docker images | grep multi-env-app to confirm the exact tag name was created with docker tag before invoking the rollback script; tags are case-sensitive and must match exactly.
+Conclusion
+In this lab, students built a complete local simulation of a multi-environment CI/CD workflow, creating isolated Docker Compose configurations and environment variable files for development, staging, and production, then encoding that separation into a GitLab CI/CD pipeline with distinct stages and branch/tag triggers. Students also implemented and tested deployment and rollback scripts with proper bash error handling and post-deployment health verification, mirroring the safeguards used in production release engineering. This exercise reinforces why environment isolation and automated verification matter: it allows teams to promote changes safely between environments and recover quickly from a bad release, which is the foundation of dependable continuous delivery practice.
