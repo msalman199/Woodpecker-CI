@@ -29,3 +29,11 @@ app.get('/version', (req, res) => {
     build: process.env.CI_BUILD_NUMBER || 'local'
   });
 });
+
+app.get('/status', (req, res) => {
+  res.json({ 
+    status: 'running',
+    uptime: process.uptime(),
+    memory: process.memoryUsage()
+  });
+});
