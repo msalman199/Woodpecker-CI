@@ -1,0 +1,73 @@
+=== Pipeline Execution and Monitoring Script ===
+Starting pipeline monitoring demonstration...
+
+--- Triggering Pipeline Run #1 ---
+[master 280b0cf] Trigger pipeline run #1
+ 1 file changed, 1 insertion(+)
+Pipeline run #1 triggered successfully
+
+--- Triggering Pipeline Run #2 ---
+[master 4fe27d6] Trigger pipeline run #2
+ 1 file changed, 1 insertion(+)
+Pipeline run #2 triggered successfully
+
+--- Triggering Pipeline Run #3 ---
+[master 4657a3a] Trigger pipeline run #3
+ 1 file changed, 1 insertion(+)
+Pipeline run #3 triggered successfully
+
+--- Triggering Pipeline Run #4 ---
+[master 00c2ec2] Trigger pipeline run #4
+ 1 file changed, 1 insertion(+)
+Pipeline run #4 triggered successfully
+
+--- Triggering Pipeline Run #5 ---
+[master 52ee86d] Trigger pipeline run #5
+ 1 file changed, 1 insertion(+)
+Pipeline run #5 triggered successfully
+
+All pipeline runs triggered. Monitoring execution...
+
+=== Monitoring Pipeline Execution ===
+Active Woodpecker containers:
+NAMES               STATUS                           PORTS
+woodpecker-agent    Restarting (30) 12 seconds ago   
+woodpecker-server   Restarting (30) 12 seconds ago   
+
+Recent webhook notifications:
+2026-12-31T03:47:31.904769 - test
+
+System resource usage:
+CPU: 2.2% used
+Memory: 12.8% used
+Disk: 42% used
+
+=== Monitoring Pipeline Execution ===
+Active Woodpecker containers:
+NAMES               STATUS                           PORTS
+woodpecker-agent    Restarting (30) 27 seconds ago   
+woodpecker-server   Restarting (30) 27 seconds ago   
+
+Recent webhook notifications:
+2026-12-31T03:47:31.904769 - test
+
+System resource usage:
+CPU: 2.1% used
+Memory: 13.0% used
+Disk: 42% used
+
+=== Monitoring Pipeline Execution ===
+Active Woodpecker containers:
+NAMES               STATUS                           PORTS
+woodpecker-agent    Restarting (30) 42 seconds ago   
+woodpecker-server   Restarting (30) 43 seconds ago   
+
+Recent webhook notifications:
+2026-12-31T03:47:31.904769 - test
+
+System resource usage:
+CPU: 2.2% used
+Memory: 13.0% used
+Disk: 42% used
+
+Pipeline monitoring demonstration completed!
