@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Woodpecker CI Pipeline Configuration
 # This pipeline builds and pushes a Docker image
 
@@ -93,3 +94,16 @@ clone:
 workspace:
   base: /woodpecker
   path: src
+=======
+steps:
+  test-secrets:
+    image: python:3.11-slim
+    commands:
+      - echo "Testing secret handling in Woodpecker CI"
+      - python3 app.py
+    secrets:
+      - db_host
+      - db_user
+      - db_password
+      - api_key
+>>>>>>> ca55046 (Add Woodpecker CI pipeline configuration)
