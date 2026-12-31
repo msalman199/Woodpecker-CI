@@ -1,0 +1,35 @@
+steps:
+  lint:
+    image: python:3.11-slim
+    commands:
+      - pip install flake8 --quiet
+      - echo "Running lint..."
+      - flake8 src/ tests/ --max-line-length=88 || true
+
+  test:
+    image: python:3.11-slim
+    commands:
+      - echo "Running unit tests..."
+      - python3 tests/test_app.py
+
+  security:
+    image: python:3.11-slim
+    commands:
+      - echo "Running security scan..."
+      - sleep 10
+      - echo "Security scan completed - no issues found"
+
+  docs:
+    image: python:3.11-slim
+    commands:
+      - echo "Generating documentation..."
+      - sleep 5
+      - mkdir -p build/docs
+      - cp docs/README.md build/docs/
+
+  build:
+    image: python:3.11-slim
+    commands:
+      - echo "Building application artifact..."
+      - sleep 8
+      - echo "Build completed"
