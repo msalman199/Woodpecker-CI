@@ -1,0 +1,50 @@
+when:
+  branch: main
+
+steps:
+  build-image:
+    image: docker:dind
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    commands:
+      - echo "Building Docker image..."
+      - docker build -t sample-app:${CI_COMMIT_SHA} .
+      - docker tag sample-app:${CI_COMMIT_SHA} sample-app:latest
+
+  load-image-to-kind:
+    image: docker:dind
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    commands:
+      - echo "Loading image to kind cluster..."
+      - kind load docker-image sample-app:latest --name woodpecker-cluster
+    depends_on:
+      - build-image
+
+  deploy-to-kubernetes:
+    image: bitnami/kubectl:latest
+    volumes:
+      - /home/$USER/.kube-woodpecker:/root/.kube:ro
+    environment:
+      - KUBECONFIG=/root/.kube/config
+    commands:
+      - kubectl get nodes
+      - kubectl apply -f k8s-deployment.yaml
+      - kubectl rollout status deployment/sample-app -n woodpecker-apps --timeout=300s
+      - kubectl get pods -n woodpecker-apps -l app=sample-app
+      - kubectl get services -n woodpecker-apps
+    depends_on:
+      - load-image-to-kind
+
+  verify-deployment:
+    image: bitnami/kubectl:latest
+    volumes:
+      - /home/$USER/.kube-woodpecker:/root/.kube:ro
+    environment:
+      - KUBECONFIG=/root/.kube/config
+    commands:
+      - sleep 15
+      - kubectl get deployment sample-app -n woodpecker-apps
+      - kubectl describe service sample-app-service -n woodpecker-apps
+    depends_on:
+      - deploy-to-kubernetes
