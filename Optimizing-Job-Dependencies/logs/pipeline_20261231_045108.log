@@ -1,0 +1,6 @@
+2026-12-31 04:51:08,553 - INFO - Added job: Extract Raw Data (ID: extract_data)
+2026-12-31 04:51:08,553 - INFO - Added job: Validate Data (ID: validate_data)
+2026-12-31 04:51:08,553 - INFO - Added job: Clean and Transform Data (ID: clean_data)
+2026-12-31 04:51:08,553 - INFO - Added job: Generate Customer Summary (ID: customer_summary)
+2026-12-31 04:51:08,553 - INFO - Added job: Generate Sales Report (ID: sales_report)
+2026-12-31 04:51:08,553 - INFO - Added job: Create Final Dashboard (ID: final_dashboard)

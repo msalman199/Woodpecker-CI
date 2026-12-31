@@ -1,0 +1,684 @@
+Lab 12: Optimizing Job Dependencies
+Lab Objectives
+By the end of this lab, students will be able to:
+
+Understand the concept of job dependencies in data pipeline workflows
+Create and configure job dependencies using a depends_on parameter
+Build a multi-stage pipeline where jobs execute in a specific order based on dependencies
+Monitor pipeline execution and interpret job status, retries, and failures
+Visualize a dependency graph to reason about parallelizable pipeline stages
+Prerequisites
+Before starting this lab, students should have:
+
+Basic understanding of Linux command line operations
+Familiarity with Python programming fundamentals (functions, classes, dictionaries)
+Knowledge of file system operations and directory structures
+Experience with a text editor (nano, vim, or similar)
+This lab uses a self-contained Python pipeline framework built from scratch, so it does not require any external CI system to be installed. You will need Python 3.8+ and pip. Install the required packages with:
+
+sudo apt update
+sudo apt install -y python3 python3-pip python3-venv
+Lab Environment Setup
+Note: Al Nafi provides Linux-based cloud machines for this lab. Simply click Start Lab to access your dedicated Linux machine. The provided machine is bare metal with no pre-installed tools, so you will install all required software during the lab exercises.
+
+mkdir -p ~/job-dependency-lab
+cd ~/job-dependency-lab
+mkdir -p jobs data logs
+
+python3 -m venv pipeline-env
+source pipeline-env/bin/activate
+The pipeline framework you build in this lab only uses the Python standard library, so no pip install is required beyond having venv available. Keep the virtual environment active for the rest of the lab.
+
+Task 1: Build the Pipeline Manager Framework
+Step 1.1: Create the pipeline manager
+This module defines a Job (with an id, a function to run, and a list of dependency ids) and a PipelineManager that validates dependencies, computes a valid execution order, and runs jobs while enforcing that a job only starts after all of its dependencies have completed.
+
+nano pipeline_manager.py
+Paste the following complete file:
+
+#!/usr/bin/env python3
+import os
+import sys
+import time
+import logging
+from datetime import datetime
+from enum import Enum
+from typing import Dict, List, Callable, Optional
+
+
+class JobStatus(Enum):
+    PENDING = "pending"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    SKIPPED = "skipped"
+
+
+class Job:
+    def __init__(self, job_id: str, name: str, function: Callable,
+                 depends_on: Optional[List[str]] = None, max_retries: int = 3):
+        self.job_id = job_id
+        self.name = name
+        self.function = function
+        self.depends_on = depends_on or []
+        self.max_retries = max_retries
+        self.status = JobStatus.PENDING
+        self.start_time: Optional[datetime] = None
+        self.end_time: Optional[datetime] = None
+        self.retry_count = 0
+        self.output_data = None
+        self.error_message: Optional[str] = None
+
+
+class PipelineManager:
+    def __init__(self, log_dir: str = "logs"):
+        self.jobs: Dict[str, Job] = {}
+        self.execution_order: List[str] = []
+        self.log_dir = log_dir
+        self._setup_logging()
+
+    def _setup_logging(self):
+        os.makedirs(self.log_dir, exist_ok=True)
+        log_file = os.path.join(
+            self.log_dir, f"pipeline_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"
+        )
+        self.logger = logging.getLogger(f"pipeline_{id(self)}")
+        self.logger.setLevel(logging.INFO)
+        self.logger.handlers.clear()
+
+        formatter = logging.Formatter("%(asctime)s - %(levelname)s - %(message)s")
+
+        file_handler = logging.FileHandler(log_file)
+        file_handler.setFormatter(formatter)
+        self.logger.addHandler(file_handler)
+
+        stream_handler = logging.StreamHandler(sys.stdout)
+        stream_handler.setFormatter(formatter)
+        self.logger.addHandler(stream_handler)
+
+    def add_job(self, job: Job):
+        self.jobs[job.job_id] = job
+        self.logger.info(f"Added job: {job.name} (ID: {job.job_id})")
+
+    def validate_dependencies(self) -> bool:
+        """Check that all referenced dependencies exist and there is no cycle."""
+        for job_id, job in self.jobs.items():
+            for dep_id in job.depends_on:
+                if dep_id not in self.jobs:
+                    self.logger.error(f"Job {job_id} depends on non-existent job {dep_id}")
+                    return False
+
+        visited = set()
+        rec_stack = set()
+
+        def has_cycle(job_id: str) -> bool:
+            visited.add(job_id)
+            rec_stack.add(job_id)
+
+            for dep_id in self.jobs[job_id].depends_on:
+                if dep_id not in visited:
+                    if has_cycle(dep_id):
+                        return True
+                elif dep_id in rec_stack:
+                    return True
+
+            rec_stack.remove(job_id)
+            return False
+
+        for job_id in self.jobs:
+            if job_id not in visited:
+                if has_cycle(job_id):
+                    self.logger.error("Circular dependency detected in pipeline")
+                    return False
+
+        return True
+
+    def calculate_execution_order(self):
+        """Topological sort producing a valid, deterministic run order."""
+        visited = set()
+        temp_visited = set()
+        self.execution_order = []
+
+        def visit(job_id: str):
+            if job_id in visited:
+                return
+            if job_id in temp_visited:
+                raise RuntimeError(f"Cycle detected at job {job_id}")
+
+            temp_visited.add(job_id)
+            for dep_id in self.jobs[job_id].depends_on:
+                visit(dep_id)
+            temp_visited.remove(job_id)
+
+            visited.add(job_id)
+            self.execution_order.append(job_id)
+
+        for job_id in sorted(self.jobs.keys()):
+            visit(job_id)
+
+        self.logger.info(f"Execution order calculated: {self.execution_order}")
+
+    def can_execute_job(self, job_id: str) -> bool:
+        job = self.jobs[job_id]
+        for dep_id in job.depends_on:
+            if self.jobs[dep_id].status != JobStatus.COMPLETED:
+                return False
+        return True
+
+    def execute_job(self, job_id: str) -> bool:
+        job = self.jobs[job_id]
+
+        if not self.can_execute_job(job_id):
+            job.status = JobStatus.SKIPPED
+            self.logger.warning(f"Skipping job {job.name} - dependencies not met")
+            return False
+
+        job.status = JobStatus.RUNNING
+        job.start_time = datetime.now()
+        self.logger.info(f"Starting job: {job.name}")
+
+        try:
+            result = job.function()
+            job.output_data = result
+            job.status = JobStatus.COMPLETED
+            job.end_time = datetime.now()
+            duration = (job.end_time - job.start_time).total_seconds()
+            self.logger.info(f"Job {job.name} completed successfully in {duration:.2f}s")
+            return True
+
+        except Exception as exc:
+            job.error_message = str(exc)
+            job.end_time = datetime.now()
+            self.logger.error(f"Job {job.name} failed: {exc}")
+
+            if job.retry_count < job.max_retries:
+                job.retry_count += 1
+                self.logger.info(
+                    f"Retrying job {job.name} (attempt {job.retry_count}/{job.max_retries})"
+                )
+                time.sleep(1)
+                return self.execute_job(job_id)
+
+            job.status = JobStatus.FAILED
+            return False
+
+    def execute_pipeline(self) -> bool:
+        if not self.validate_dependencies():
+            self.logger.error("Pipeline validation failed")
+            return False
+
+        self.calculate_execution_order()
+        self.logger.info("Starting pipeline execution")
+        start = datetime.now()
+
+        pipeline_ok = True
+        for job_id in self.execution_order:
+            job = self.jobs[job_id]
+            if job.status != JobStatus.PENDING:
+                continue
+
+            success = self.execute_job(job_id)
+            if not success:
+                pipeline_ok = False
+                self.logger.error(f"Pipeline halted due to failure in job: {job.name}")
+                remaining = self.execution_order[self.execution_order.index(job_id) + 1:]
+                for rem_id in remaining:
+                    if self.jobs[rem_id].status == JobStatus.PENDING:
+                        self.jobs[rem_id].status = JobStatus.SKIPPED
+                break
+
+        duration = (datetime.now() - start).total_seconds()
+        if pipeline_ok:
+            self.logger.info(f"Pipeline completed successfully in {duration:.2f}s")
+        else:
+            self.logger.info(f"Pipeline finished with failures after {duration:.2f}s")
+
+        return pipeline_ok
+
+    def get_pipeline_status(self) -> Dict:
+        status = {
+            "jobs": {},
+            "summary": {
+                "total": len(self.jobs),
+                "completed": 0,
+                "failed": 0,
+                "pending": 0,
+                "running": 0,
+                "skipped": 0,
+            },
+        }
+
+        for job_id, job in self.jobs.items():
+            status["jobs"][job_id] = {
+                "name": job.name,
+                "status": job.status.value,
+                "start_time": job.start_time.isoformat() if job.start_time else None,
+                "end_time": job.end_time.isoformat() if job.end_time else None,
+                "retry_count": job.retry_count,
+                "depends_on": job.depends_on,
+                "error_message": job.error_message,
+            }
+            status["summary"][job.status.value] += 1
+
+        return status
+
+
+if __name__ == "__main__":
+    print("Pipeline Manager Framework Loaded Successfully")
+Deliverable: Run python3 pipeline_manager.py and confirm it prints Pipeline Manager Framework Loaded Successfully with no errors. This confirms the module is syntactically valid and importable by later scripts.
+
+Task 2: Define Jobs and Run a Dependency-Ordered Pipeline
+Step 2.1: Create the data processing jobs
+Each method below represents one pipeline stage. Later stages read files written by earlier stages, which is what makes the depends_on relationships meaningful and checkable.
+
+nano jobs/data_jobs.py
+#!/usr/bin/env python3
+import os
+import json
+import time
+import random
+from datetime import datetime
+
+
+class DataJobs:
+    def __init__(self, data_dir: str = "data"):
+        self.data_dir = data_dir
+        os.makedirs(data_dir, exist_ok=True)
+
+    def extract_raw_data(self):
+        """Job 1: Extract raw data from source (no dependencies)."""
+        print("Extracting raw data...")
+
+        raw_data = {
+            "customers": [
+                {
+                    "id": i,
+                    "name": f"Customer_{i}",
+                    "city": random.choice(["New York", "Chicago", "Houston", "Phoenix"]),
+                }
+                for i in range(1, 101)
+            ],
+            "orders": [
+                {
+                    "order_id": i,
+                    "customer_id": random.randint(1, 100),
+                    "amount": round(random.uniform(10, 1000), 2),
+                    "order_date": f"2024-{random.randint(1, 12):02d}-01",
+                }
+                for i in range(1, 501)
+            ],
+        }
+
+        raw_file = os.path.join(self.data_dir, "raw_data.json")
+        with open(raw_file, "w") as f:
+            json.dump(raw_data, f, indent=2)
+
+        print(f"Raw data extracted and saved to {raw_file}")
+        time.sleep(1)
+        return {"status": "success", "records": len(raw_data["customers"]) + len(raw_data["orders"])}
+
+    def validate_data(self):
+        """Job 2: Validate extracted data. Depends on extract_raw_data."""
+        print("Validating extracted data...")
+
+        raw_file = os.path.join(self.data_dir, "raw_data.json")
+        if not os.path.exists(raw_file):
+            raise FileNotFoundError("raw_data.json not found; extraction must run first")
+
+        with open(raw_file) as f:
+            data = json.load(f)
+
+        customer_ids = {c["id"] for c in data["customers"]}
+        errors = [
+            f"Order {o['order_id']} references missing customer {o['customer_id']}"
+            for o in data["orders"]
+            if o["customer_id"] not in customer_ids
+        ]
+
+        validation_results = {
+            "customers_count": len(data["customers"]),
+            "orders_count": len(data["orders"]),
+            "validation_errors": errors,
+        }
+
+        validation_file = os.path.join(self.data_dir, "validation_results.json")
+        with open(validation_file, "w") as f:
+            json.dump(validation_results, f, indent=2)
+
+        print(f"Validation complete. Found {len(errors)} errors")
+        time.sleep(1)
+        return validation_results
+
+    def clean_data(self):
+        """Job 3: Clean and transform data. Depends on validate_data."""
+        print("Cleaning and transforming data...")
+
+        raw_file = os.path.join(self.data_dir, "raw_data.json")
+        validation_file = os.path.join(self.data_dir, "validation_results.json")
+
+        with open(raw_file) as f:
+            raw_data = json.load(f)
+        with open(validation_file) as f:
+            json.load(f)  # confirms validation ran before cleaning
+
+        customer_ids = {c["id"] for c in raw_data["customers"]}
+        cleaned_orders = []
+        for order in raw_data["orders"]:
+            if order["customer_id"] in customer_ids:
+                order["year"] = int(order["order_date"].split("-")[0])
+                order["month"] = int(order["order_date"].split("-")[1])
+                cleaned_orders.append(order)
+
+        cleaned_data = {"customers": raw_data["customers"], "orders": cleaned_orders}
+
+        cleaned_file = os.path.join(self.data_dir, "cleaned_data.json")
+        with open(cleaned_file, "w") as f:
+            json.dump(cleaned_data, f, indent=2)
+
+        print(f"Data cleaning complete. {len(cleaned_orders)} valid orders retained")
+        time.sleep(1)
+        return {"status": "success", "cleaned_orders": len(cleaned_orders)}
+
+    def generate_customer_summary(self):
+        """Job 4: Generate customer summary. Depends on clean_data."""
+        print("Generating customer summary...")
+
+        cleaned_file = os.path.join(self.data_dir, "cleaned_data.json")
+        with open(cleaned_file) as f:
+            data = json.load(f)
+
+        summary = {}
+        for customer in data["customers"]:
+            cid = customer["id"]
+            orders = [o for o in data["orders"] if o["customer_id"] == cid]
+            total = sum(o["amount"] for o in orders)
+            summary[cid] = {
+                "name": customer["name"],
+                "city": customer["city"],
+                "total_orders": len(orders),
+                "total_amount": round(total, 2),
+                "avg_order_amount": round(total / len(orders), 2) if orders else 0,
+            }
+
+        summary_file = os.path.join(self.data_dir, "customer_summary.json")
+        with open(summary_file, "w") as f:
+            json.dump(summary, f, indent=2)
+
+        print(f"Customer summary generated for {len(summary)} customers")
+        time.sleep(1)
+        return {"status": "success", "customers_processed": len(summary)}
+
+    def generate_sales_report(self):
+        """Job 5: Generate sales report. Depends on clean_data (runs parallel to Job 4)."""
+        print("Generating sales report...")
+
+        cleaned_file = os.path.join(self.data_dir, "cleaned_data.json")
+        with open(cleaned_file) as f:
+            data = json.load(f)
+
+        sales_by_month: dict = {}
+        for order in data["orders"]:
+            key = f"{order['year']}-{order['month']:02d}"
+            bucket = sales_by_month.setdefault(
+                key, {"total_orders": 0, "total_amount": 0.0, "unique_customers": set()}
+            )
+            bucket["total_orders"] += 1
+            bucket["total_amount"] += order["amount"]
+            bucket["unique_customers"].add(order["customer_id"])
+
+        for month, bucket in sales_by_month.items():
+            bucket["unique_customers"] = len(bucket["unique_customers"])
+            bucket["total_amount"] = round(bucket["total_amount"], 2)
+            bucket["avg_order_amount"] = round(bucket["total_amount"] / bucket["total_orders"], 2)
+
+        report_file = os.path.join(self.data_dir, "sales_report.json")
+        with open(report_file, "w") as f:
+            json.dump(sales_by_month, f, indent=2)
+
+        print(f"Sales report generated for {len(sales_by_month)} months")
+        time.sleep(1)
+        return {"status": "success", "months_processed": len(sales_by_month)}
+
+    def create_final_dashboard(self):
+        """Job 6: Build final dashboard. Depends on both customer_summary and sales_report."""
+        print("Creating final dashboard...")
+
+        summary_file = os.path.join(self.data_dir, "customer_summary.json")
+        report_file = os.path.join(self.data_dir, "sales_report.json")
+
+        with open(summary_file) as f:
+            customer_summary = json.load(f)
+        with open(report_file) as f:
+            sales_report = json.load(f)
+
+        top_customers = sorted(
+            [(cid, info["total_amount"]) for cid, info in customer_summary.items()],
+            key=lambda pair: pair[1],
+            reverse=True,
+        )[:5]
+
+        dashboard = {
+            "generated_at": datetime.now().isoformat(),
+            "total_customers": len(customer_summary),
+            "total_months": len(sales_report),
+            "top_customers": top_customers,
+            "monthly_trends": dict(sorted(sales_report.items())),
+        }
+
+        dashboard_file = os.path.join(self.data_dir, "final_dashboard.json")
+        with open(dashboard_file, "w") as f:
+            json.dump(dashboard, f, indent=2)
+
+        print(f"Final dashboard saved to {dashboard_file}")
+        time.sleep(1)
+        return {"status": "success", "dashboard_created": True}
+
+
+if __name__ == "__main__":
+    print("Data Jobs Module Loaded Successfully")
+An __init__.py is required so jobs can be imported as a package:
+
+touch jobs/__init__.py
+Deliverable: Run python3 jobs/data_jobs.py and confirm it prints Data Jobs Module Loaded Successfully.
+
+Step 2.2: Wire the jobs into a dependency graph and run the pipeline
+nano main_pipeline.py
+#!/usr/bin/env python3
+import os
+from pipeline_manager import PipelineManager, Job
+from jobs.data_jobs import DataJobs
+
+
+def create_data_pipeline() -> PipelineManager:
+    """Build the pipeline with six jobs and explicit depends_on relationships."""
+    pipeline = PipelineManager()
+    data_jobs = DataJobs()
+
+    jobs_config = [
+        {"job_id": "extract_data", "name": "Extract Raw Data",
+         "function": data_jobs.extract_raw_data, "depends_on": [], "max_retries": 2},
+        {"job_id": "validate_data", "name": "Validate Data",
+         "function": data_jobs.validate_data, "depends_on": ["extract_data"], "max_retries": 1},
+        {"job_id": "clean_data", "name": "Clean and Transform Data",
+         "function": data_jobs.clean_data, "depends_on": ["validate_data"], "max_retries": 2},
+        {"job_id": "customer_summary", "name": "Generate Customer Summary",
+         "function": data_jobs.generate_customer_summary, "depends_on": ["clean_data"], "max_retries": 1},
+        {"job_id": "sales_report", "name": "Generate Sales Report",
+         "function": data_jobs.generate_sales_report, "depends_on": ["clean_data"], "max_retries": 1},
+        {"job_id": "final_dashboard", "name": "Create Final Dashboard",
+         "function": data_jobs.create_final_dashboard,
+         "depends_on": ["customer_summary", "sales_report"], "max_retries": 1},
+    ]
+
+    for cfg in jobs_config:
+        pipeline.add_job(Job(**cfg))
+
+    return pipeline
+
+
+def print_pipeline_structure(pipeline: PipelineManager):
+    print("\nPipeline Structure:")
+    print("-" * 30)
+    for job_id, job in pipeline.jobs.items():
+        deps = ", ".join(job.depends_on) if job.depends_on else "None"
+        print(f"Job: {job.name}")
+        print(f"  ID: {job_id}")
+        print(f"  Dependencies: {deps}")
+        print()
+
+
+def print_final_status(pipeline: PipelineManager):
+    status = pipeline.get_pipeline_status()
+    summary = status["summary"]
+
+    print("\nFinal Pipeline Status")
+    print("-" * 30)
+    print(f"Total: {summary['total']}  Completed: {summary['completed']}  "
+          f"Failed: {summary['failed']}  Skipped: {summary['skipped']}")
+    print()
+
+    for job_id, info in status["jobs"].items():
+        symbol = {"completed": "OK", "failed": "FAIL", "skipped": "SKIP", "pending": "PEND"}.get(
+            info["status"], "?"
+        )
+        print(f"[{symbol}] {info['name']} - depends_on: {info['depends_on']}")
+        if info["error_message"]:
+            print(f"       error: {info['error_message']}")
+
+    if summary["failed"] == 0 and summary["skipped"] == 0:
+        print("\nGenerated data files:")
+        for fname in [
+            "raw_data.json", "validation_results.json", "cleaned_data.json",
+            "customer_summary.json", "sales_report.json", "final_dashboard.json",
+        ]:
+            path = os.path.join("data", fname)
+            marker = "OK" if os.path.exists(path) else "MISSING"
+            print(f"  [{marker}] {path}")
+
+
+def main():
+    print("Job Dependency Pipeline Demo")
+    print("=" * 40)
+
+    pipeline = create_data_pipeline()
+    print_pipeline_structure(pipeline)
+
+    print("Starting pipeline execution...\n")
+    success = pipeline.execute_pipeline()
+
+    print_final_status(pipeline)
+
+    print("\n" + "=" * 40)
+    print("PIPELINE SUCCEEDED" if success else "PIPELINE FAILED")
+    print("=" * 40)
+
+
+if __name__ == "__main__":
+    main()
+Deliverable: Run the pipeline:
+
+python3 main_pipeline.py
+Expected result: console and log output showing jobs executing in this order: extract_data -> validate_data -> clean_data -> (customer_summary and sales_report, in either order) -> final_dashboard. The final block prints PIPELINE SUCCEEDED and lists six [OK] files under data/. Confirm this by running:
+
+ls -la data/
+cat logs/pipeline_*.log | tail -20
+You should see all six JSON files present and the log file containing "Pipeline completed successfully".
+
+Task 3: Visualize the Dependency Graph
+Step 3.1: Build a level-based visualizer
+Jobs at the same "level" have no dependency relationship between them and could run in parallel; jobs at a higher level depend on at least one job from a lower level.
+
+nano visualize_dependencies.py
+#!/usr/bin/env python3
+from main_pipeline import create_data_pipeline
+
+
+def calculate_levels(pipeline):
+    """Return a dict mapping job_id -> dependency depth (0 = no dependencies)."""
+    levels = {}
+    visiting = set()
+
+    def level_of(job_id):
+        if job_id in levels:
+            return levels[job_id]
+        if job_id in visiting:
+            raise RuntimeError(f"Cycle detected involving {job_id}")
+
+        visiting.add(job_id)
+        job = pipeline.jobs[job_id]
+
+        if not job.depends_on:
+            levels[job_id] = 0
+        else:
+            levels[job_id] = 1 + max(level_of(dep_id) for dep_id in job.depends_on)
+
+        visiting.remove(job_id)
+        return levels[job_id]
+
+    for job_id in pipeline.jobs:
+        level_of(job_id)
+
+    return levels
+
+
+def group_by_level(levels):
+    groups: dict = {}
+    for job_id, level in levels.items():
+        groups.setdefault(level, []).append(job_id)
+    for level in groups:
+        groups[level].sort()
+    return groups
+
+
+def visualize_pipeline_dependencies():
+    pipeline = create_data_pipeline()
+    levels = calculate_levels(pipeline)
+    groups = group_by_level(levels)
+
+    print("Job Dependency Visualization")
+    print("=" * 50)
+    print()
+
+    for level in sorted(groups.keys()):
+        print(f"Level {level}:")
+        print("-" * 10)
+
+        for job_id in groups[level]:
+            job = pipeline.jobs[job_id]
+            print(f"  [{job_id}] {job.name}")
+
+            if job.depends_on:
+                deps_str = " + ".join(f"[{dep}]" for dep in job.depends_on)
+                print(f"      depends on: {deps_str}")
+            else:
+                print("      depends on: (none - entry point)")
+        print()
+
+    max_level = max(groups.keys())
+    parallel_levels = [lvl for lvl, jobs in groups.items() if len(jobs) > 1]
+
+    print("Summary")
+    print("-" * 10)
+    print(f"Total levels (critical path length): {max_level + 1}")
+    if parallel_levels:
+        print(f"Levels with parallelizable jobs: {parallel_levels}")
+    else:
+        print("No parallel opportunities: this pipeline is fully sequential")
+
+
+if __name__ == "__main__":
+    visualize_pipeline_dependencies()
+Deliverable: Run the visualizer:
+
+python3 visualize_dependencies.py
+Expected output: four levels (0 through 3). Level 0 contains extract_data; level 1 contains validate_data; level 2 contains clean_data; level 3 contains customer_summary and sales_report... wait, verify against your own run, since customer_summary and sales_report both depend only on clean_data they land on the same level, and final_dashboard appears one level above them as it depends on both. The summary line should report Levels with parallelizable jobs: [3] (or whichever level index your run assigns to the customer_summary / sales_report pair), demonstrating that these two jobs have no dependency relationship to each other and are theoretically parallelizable even though this lab's PipelineManager executes them sequentially.
+
+Expected Outcomes
+A working pipeline of six jobs that executes strictly in dependency order, verified by inspecting data/*.json output files and the timestamped log file in logs/
+A clear demonstration of both sequential dependencies (extract_data -> validate_data -> clean_data) and fan-in/fan-out dependencies (clean_data feeding two independent jobs that both feed into final_dashboard)
+A dependency-level visualization that identifies which jobs are independent of each other and could be parallelized in a more advanced scheduler
+Troubleshooting
+Symptom: ModuleNotFoundError: No module named 'jobs' when running main_pipeline.py. Diagnostic hint: Confirm you created jobs/__init__.py and that you are running the script from inside ~/job-dependency-lab so jobs resolves as a package relative to your current working directory.
+Symptom: validate_data or later jobs raise FileNotFoundError. Diagnostic hint: Check whether an earlier job actually completed by looking at data/ for the expected JSON file and at the log file in logs/ for a FAILED entry; a missing intermediate file almost always means an upstream dependency did not run or was interrupted before finishing.
+Conclusion
+In this lab, you built a small but complete job-dependency framework from scratch, defining jobs with explicit depends_on relationships, validating the dependency graph for missing references and cycles, and computing a correct execution order with a topological sort. You then ran a six-stage data pipeline that demonstrated both strictly sequential dependencies and a fan-out/fan-in pattern, confirmed correct execution through log output and generated data files, and built a visualization tool that grouped jobs into dependency levels to reveal which stages were independent enough to run in parallel. These are the same core concepts used by production pipeline and CI/CD orchestrators such as Woodpecker CI, GitHub Actions, or Airflow, where depends_on (or equivalent needs / task-dependency declarations) controls execution order, retries, and failure propagation. As an extension, consider adding conditional execution (skip a job unless a prior job's output meets a condition), replacing the sequential executor with a real thread or process pool that runs same-level jobs concurrently, or translating this dependency graph directly into a Woodpecker CI .woodpecker.yml pipeline using its native depends_on step keyword to see the same concepts enforced by an actual CI engine.

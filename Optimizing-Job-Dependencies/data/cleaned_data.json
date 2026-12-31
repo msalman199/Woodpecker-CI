@@ -1,0 +1,4506 @@
+{
+  "customers": [
+    {
+      "id": 1,
+      "name": "Customer_1",
+      "city": "New York"
+    },
+    {
+      "id": 2,
+      "name": "Customer_2",
+      "city": "New York"
+    },
+    {
+      "id": 3,
+      "name": "Customer_3",
+      "city": "Houston"
+    },
+    {
+      "id": 4,
+      "name": "Customer_4",
+      "city": "Phoenix"
+    },
+    {
+      "id": 5,
+      "name": "Customer_5",
+      "city": "Houston"
+    },
+    {
+      "id": 6,
+      "name": "Customer_6",
+      "city": "Chicago"
+    },
+    {
+      "id": 7,
+      "name": "Customer_7",
+      "city": "Chicago"
+    },
+    {
+      "id": 8,
+      "name": "Customer_8",
+      "city": "Phoenix"
+    },
+    {
+      "id": 9,
+      "name": "Customer_9",
+      "city": "Chicago"
+    },
+    {
+      "id": 10,
+      "name": "Customer_10",
+      "city": "Houston"
+    },
+    {
+      "id": 11,
+      "name": "Customer_11",
+      "city": "Houston"
+    },
+    {
+      "id": 12,
+      "name": "Customer_12",
+      "city": "Houston"
+    },
+    {
+      "id": 13,
+      "name": "Customer_13",
+      "city": "Chicago"
+    },
+    {
+      "id": 14,
+      "name": "Customer_14",
+      "city": "Phoenix"
+    },
+    {
+      "id": 15,
+      "name": "Customer_15",
+      "city": "Chicago"
+    },
+    {
+      "id": 16,
+      "name": "Customer_16",
+      "city": "New York"
+    },
+    {
+      "id": 17,
+      "name": "Customer_17",
+      "city": "Phoenix"
+    },
+    {
+      "id": 18,
+      "name": "Customer_18",
+      "city": "Houston"
+    },
+    {
+      "id": 19,
+      "name": "Customer_19",
+      "city": "Chicago"
+    },
+    {
+      "id": 20,
+      "name": "Customer_20",
+      "city": "Phoenix"
+    },
+    {
+      "id": 21,
+      "name": "Customer_21",
+      "city": "Houston"
+    },
+    {
+      "id": 22,
+      "name": "Customer_22",
+      "city": "Chicago"
+    },
+    {
+      "id": 23,
+      "name": "Customer_23",
+      "city": "Phoenix"
+    },
+    {
+      "id": 24,
+      "name": "Customer_24",
+      "city": "Phoenix"
+    },
+    {
+      "id": 25,
+      "name": "Customer_25",
+      "city": "Phoenix"
+    },
+    {
+      "id": 26,
+      "name": "Customer_26",
+      "city": "New York"
+    },
+    {
+      "id": 27,
+      "name": "Customer_27",
+      "city": "Chicago"
+    },
+    {
+      "id": 28,
+      "name": "Customer_28",
+      "city": "New York"
+    },
+    {
+      "id": 29,
+      "name": "Customer_29",
+      "city": "Phoenix"
+    },
+    {
+      "id": 30,
+      "name": "Customer_30",
+      "city": "New York"
+    },
+    {
+      "id": 31,
+      "name": "Customer_31",
+      "city": "Phoenix"
+    },
+    {
+      "id": 32,
+      "name": "Customer_32",
+      "city": "Houston"
+    },
+    {
+      "id": 33,
+      "name": "Customer_33",
+      "city": "New York"
+    },
+    {
+      "id": 34,
+      "name": "Customer_34",
+      "city": "Chicago"
+    },
+    {
+      "id": 35,
+      "name": "Customer_35",
+      "city": "Houston"
+    },
+    {
+      "id": 36,
+      "name": "Customer_36",
+      "city": "Houston"
+    },
+    {
+      "id": 37,
+      "name": "Customer_37",
+      "city": "Houston"
+    },
+    {
+      "id": 38,
+      "name": "Customer_38",
+      "city": "New York"
+    },
+    {
+      "id": 39,
+      "name": "Customer_39",
+      "city": "Phoenix"
+    },
+    {
+      "id": 40,
+      "name": "Customer_40",
+      "city": "Chicago"
+    },
+    {
+      "id": 41,
+      "name": "Customer_41",
+      "city": "New York"
+    },
+    {
+      "id": 42,
+      "name": "Customer_42",
+      "city": "Houston"
+    },
+    {
+      "id": 43,
+      "name": "Customer_43",
+      "city": "New York"
+    },
+    {
+      "id": 44,
+      "name": "Customer_44",
+      "city": "Houston"
+    },
+    {
+      "id": 45,
+      "name": "Customer_45",
+      "city": "Chicago"
+    },
+    {
+      "id": 46,
+      "name": "Customer_46",
+      "city": "New York"
+    },
+    {
+      "id": 47,
+      "name": "Customer_47",
+      "city": "Chicago"
+    },
+    {
+      "id": 48,
+      "name": "Customer_48",
+      "city": "New York"
+    },
+    {
+      "id": 49,
+      "name": "Customer_49",
+      "city": "Phoenix"
+    },
+    {
+      "id": 50,
+      "name": "Customer_50",
+      "city": "Houston"
+    },
+    {
+      "id": 51,
+      "name": "Customer_51",
+      "city": "Houston"
+    },
+    {
+      "id": 52,
+      "name": "Customer_52",
+      "city": "Chicago"
+    },
+    {
+      "id": 53,
+      "name": "Customer_53",
+      "city": "Chicago"
+    },
+    {
+      "id": 54,
+      "name": "Customer_54",
+      "city": "Chicago"
+    },
+    {
+      "id": 55,
+      "name": "Customer_55",
+      "city": "New York"
+    },
+    {
+      "id": 56,
+      "name": "Customer_56",
+      "city": "Phoenix"
+    },
+    {
+      "id": 57,
+      "name": "Customer_57",
+      "city": "New York"
+    },
+    {
+      "id": 58,
+      "name": "Customer_58",
+      "city": "Chicago"
+    },
+    {
+      "id": 59,
+      "name": "Customer_59",
+      "city": "Houston"
+    },
+    {
+      "id": 60,
+      "name": "Customer_60",
+      "city": "Phoenix"
+    },
+    {
+      "id": 61,
+      "name": "Customer_61",
+      "city": "Phoenix"
+    },
+    {
+      "id": 62,
+      "name": "Customer_62",
+      "city": "Chicago"
+    },
+    {
+      "id": 63,
+      "name": "Customer_63",
+      "city": "Phoenix"
+    },
+    {
+      "id": 64,
+      "name": "Customer_64",
+      "city": "Phoenix"
+    },
+    {
+      "id": 65,
+      "name": "Customer_65",
+      "city": "New York"
+    },
+    {
+      "id": 66,
+      "name": "Customer_66",
+      "city": "Houston"
+    },
+    {
+      "id": 67,
+      "name": "Customer_67",
+      "city": "Phoenix"
+    },
+    {
+      "id": 68,
+      "name": "Customer_68",
+      "city": "Houston"
+    },
+    {
+      "id": 69,
+      "name": "Customer_69",
+      "city": "New York"
+    },
+    {
+      "id": 70,
+      "name": "Customer_70",
+      "city": "Houston"
+    },
+    {
+      "id": 71,
+      "name": "Customer_71",
+      "city": "Phoenix"
+    },
+    {
+      "id": 72,
+      "name": "Customer_72",
+      "city": "Phoenix"
+    },
+    {
+      "id": 73,
+      "name": "Customer_73",
+      "city": "Houston"
+    },
+    {
+      "id": 74,
+      "name": "Customer_74",
+      "city": "Chicago"
+    },
+    {
+      "id": 75,
+      "name": "Customer_75",
+      "city": "New York"
+    },
+    {
+      "id": 76,
+      "name": "Customer_76",
+      "city": "Phoenix"
+    },
+    {
+      "id": 77,
+      "name": "Customer_77",
+      "city": "Phoenix"
+    },
+    {
+      "id": 78,
+      "name": "Customer_78",
+      "city": "Houston"
+    },
+    {
+      "id": 79,
+      "name": "Customer_79",
+      "city": "Chicago"
+    },
+    {
+      "id": 80,
+      "name": "Customer_80",
+      "city": "New York"
+    },
+    {
+      "id": 81,
+      "name": "Customer_81",
+      "city": "New York"
+    },
+    {
+      "id": 82,
+      "name": "Customer_82",
+      "city": "Chicago"
+    },
+    {
+      "id": 83,
+      "name": "Customer_83",
+      "city": "Phoenix"
+    },
+    {
+      "id": 84,
+      "name": "Customer_84",
+      "city": "New York"
+    },
+    {
+      "id": 85,
+      "name": "Customer_85",
+      "city": "Phoenix"
+    },
+    {
+      "id": 86,
+      "name": "Customer_86",
+      "city": "Phoenix"
+    },
+    {
+      "id": 87,
+      "name": "Customer_87",
+      "city": "Chicago"
+    },
+    {
+      "id": 88,
+      "name": "Customer_88",
+      "city": "New York"
+    },
+    {
+      "id": 89,
+      "name": "Customer_89",
+      "city": "New York"
+    },
+    {
+      "id": 90,
+      "name": "Customer_90",
+      "city": "Chicago"
+    },
+    {
+      "id": 91,
+      "name": "Customer_91",
+      "city": "Phoenix"
+    },
+    {
+      "id": 92,
+      "name": "Customer_92",
+      "city": "New York"
+    },
+    {
+      "id": 93,
+      "name": "Customer_93",
+      "city": "Phoenix"
+    },
+    {
+      "id": 94,
+      "name": "Customer_94",
+      "city": "Chicago"
+    },
+    {
+      "id": 95,
+      "name": "Customer_95",
+      "city": "New York"
+    },
+    {
+      "id": 96,
+      "name": "Customer_96",
+      "city": "Chicago"
+    },
+    {
+      "id": 97,
+      "name": "Customer_97",
+      "city": "Phoenix"
+    },
+    {
+      "id": 98,
+      "name": "Customer_98",
+      "city": "New York"
+    },
+    {
+      "id": 99,
+      "name": "Customer_99",
+      "city": "Phoenix"
+    },
+    {
+      "id": 100,
+      "name": "Customer_100",
+      "city": "New York"
+    }
+  ],
+  "orders": [
+    {
+      "order_id": 1,
+      "customer_id": 67,
+      "amount": 118.81,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 2,
+      "customer_id": 35,
+      "amount": 532.27,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 3,
+      "customer_id": 11,
+      "amount": 628.94,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 4,
+      "customer_id": 23,
+      "amount": 829.32,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 5,
+      "customer_id": 97,
+      "amount": 78.11,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 6,
+      "customer_id": 48,
+      "amount": 741.31,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 7,
+      "customer_id": 34,
+      "amount": 23.06,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 8,
+      "customer_id": 84,
+      "amount": 399.39,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 9,
+      "customer_id": 39,
+      "amount": 440.13,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 10,
+      "customer_id": 60,
+      "amount": 383.89,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 11,
+      "customer_id": 52,
+      "amount": 705.66,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 12,
+      "customer_id": 65,
+      "amount": 668.9,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 13,
+      "customer_id": 76,
+      "amount": 338.28,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 14,
+      "customer_id": 73,
+      "amount": 764.33,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 15,
+      "customer_id": 37,
+      "amount": 888.42,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 16,
+      "customer_id": 82,
+      "amount": 658.31,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 17,
+      "customer_id": 81,
+      "amount": 466.23,
+      "order_date": "2024-02-01",
+      "year": 2024,
+      "month": 2
+    },
+    {
+      "order_id": 18,
+      "customer_id": 28,
+      "amount": 195.43,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 19,
+      "customer_id": 97,
+      "amount": 552.59,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 20,
+      "customer_id": 94,
+      "amount": 964.39,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 21,
+      "customer_id": 81,
+      "amount": 339.33,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 22,
+      "customer_id": 40,
+      "amount": 420.3,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 23,
+      "customer_id": 41,
+      "amount": 639.61,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 24,
+      "customer_id": 25,
+      "amount": 17.44,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 25,
+      "customer_id": 81,
+      "amount": 453.32,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 26,
+      "customer_id": 95,
+      "amount": 29.15,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 27,
+      "customer_id": 74,
+      "amount": 487.17,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 28,
+      "customer_id": 89,
+      "amount": 427.63,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 29,
+      "customer_id": 78,
+      "amount": 549.79,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 30,
+      "customer_id": 91,
+      "amount": 934.32,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 31,
+      "customer_id": 39,
+      "amount": 947.44,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 32,
+      "customer_id": 32,
+      "amount": 53.09,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 33,
+      "customer_id": 88,
+      "amount": 997.13,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 34,
+      "customer_id": 27,
+      "amount": 923.31,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 35,
+      "customer_id": 47,
+      "amount": 200.1,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 36,
+      "customer_id": 52,
+      "amount": 457.2,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 37,
+      "customer_id": 94,
+      "amount": 284.31,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 38,
+      "customer_id": 53,
+      "amount": 727.88,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 39,
+      "customer_id": 29,
+      "amount": 757.69,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 40,
+      "customer_id": 48,
+      "amount": 85.35,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 41,
+      "customer_id": 25,
+      "amount": 917.99,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 42,
+      "customer_id": 76,
+      "amount": 26.59,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 43,
+      "customer_id": 56,
+      "amount": 262.96,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 44,
+      "customer_id": 68,
+      "amount": 663.13,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 45,
+      "customer_id": 12,
+      "amount": 224.4,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 46,
+      "customer_id": 60,
+      "amount": 937.01,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 47,
+      "customer_id": 44,
+      "amount": 986.91,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 48,
+      "customer_id": 69,
+      "amount": 781.65,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 49,
+      "customer_id": 87,
+      "amount": 885.5,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 50,
+      "customer_id": 38,
+      "amount": 443.7,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 51,
+      "customer_id": 14,
+      "amount": 482.84,
+      "order_date": "2024-02-01",
+      "year": 2024,
+      "month": 2
+    },
+    {
+      "order_id": 52,
+      "customer_id": 24,
+      "amount": 651.67,
+      "order_date": "2024-02-01",
+      "year": 2024,
+      "month": 2
+    },
+    {
+      "order_id": 53,
+      "customer_id": 3,
+      "amount": 388.12,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 54,
+      "customer_id": 45,
+      "amount": 802.42,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 55,
+      "customer_id": 29,
+      "amount": 757.13,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 56,
+      "customer_id": 70,
+      "amount": 531.09,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 57,
+      "customer_id": 92,
+      "amount": 730.12,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 58,
+      "customer_id": 96,
+      "amount": 689.2,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 59,
+      "customer_id": 47,
+      "amount": 30.07,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 60,
+      "customer_id": 48,
+      "amount": 697.21,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 61,
+      "customer_id": 97,
+      "amount": 756.19,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 62,
+      "customer_id": 94,
+      "amount": 367.15,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 63,
+      "customer_id": 76,
+      "amount": 908.42,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 64,
+      "customer_id": 94,
+      "amount": 575.67,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 65,
+      "customer_id": 22,
+      "amount": 68.0,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 66,
+      "customer_id": 59,
+      "amount": 970.76,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 67,
+      "customer_id": 73,
+      "amount": 635.16,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 68,
+      "customer_id": 6,
+      "amount": 58.37,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 69,
+      "customer_id": 64,
+      "amount": 561.46,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 70,
+      "customer_id": 76,
+      "amount": 635.49,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 71,
+      "customer_id": 8,
+      "amount": 388.7,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 72,
+      "customer_id": 88,
+      "amount": 979.41,
+      "order_date": "2024-02-01",
+      "year": 2024,
+      "month": 2
+    },
+    {
+      "order_id": 73,
+      "customer_id": 91,
+      "amount": 647.06,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 74,
+      "customer_id": 91,
+      "amount": 804.99,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 75,
+      "customer_id": 78,
+      "amount": 38.03,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 76,
+      "customer_id": 65,
+      "amount": 705.25,
+      "order_date": "2024-02-01",
+      "year": 2024,
+      "month": 2
+    },
+    {
+      "order_id": 77,
+      "customer_id": 11,
+      "amount": 600.24,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 78,
+      "customer_id": 72,
+      "amount": 673.92,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 79,
+      "customer_id": 56,
+      "amount": 873.84,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 80,
+      "customer_id": 67,
+      "amount": 894.82,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 81,
+      "customer_id": 26,
+      "amount": 625.46,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 82,
+      "customer_id": 46,
+      "amount": 687.22,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 83,
+      "customer_id": 78,
+      "amount": 671.65,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 84,
+      "customer_id": 49,
+      "amount": 771.52,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 85,
+      "customer_id": 37,
+      "amount": 871.22,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 86,
+      "customer_id": 33,
+      "amount": 76.83,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 87,
+      "customer_id": 47,
+      "amount": 767.68,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 88,
+      "customer_id": 95,
+      "amount": 806.21,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 89,
+      "customer_id": 19,
+      "amount": 757.86,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 90,
+      "customer_id": 74,
+      "amount": 118.56,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 91,
+      "customer_id": 29,
+      "amount": 259.09,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 92,
+      "customer_id": 79,
+      "amount": 858.0,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 93,
+      "customer_id": 55,
+      "amount": 451.7,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 94,
+      "customer_id": 35,
+      "amount": 422.39,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 95,
+      "customer_id": 71,
+      "amount": 253.64,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 96,
+      "customer_id": 2,
+      "amount": 31.96,
+      "order_date": "2024-02-01",
+      "year": 2024,
+      "month": 2
+    },
+    {
+      "order_id": 97,
+      "customer_id": 61,
+      "amount": 702.53,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 98,
+      "customer_id": 52,
+      "amount": 215.45,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 99,
+      "customer_id": 8,
+      "amount": 176.37,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 100,
+      "customer_id": 66,
+      "amount": 672.57,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 101,
+      "customer_id": 20,
+      "amount": 82.18,
+      "order_date": "2024-02-01",
+      "year": 2024,
+      "month": 2
+    },
+    {
+      "order_id": 102,
+      "customer_id": 6,
+      "amount": 686.06,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 103,
+      "customer_id": 11,
+      "amount": 208.74,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 104,
+      "customer_id": 9,
+      "amount": 795.15,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 105,
+      "customer_id": 28,
+      "amount": 229.66,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 106,
+      "customer_id": 88,
+      "amount": 451.95,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 107,
+      "customer_id": 7,
+      "amount": 927.52,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 108,
+      "customer_id": 26,
+      "amount": 394.44,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 109,
+      "customer_id": 36,
+      "amount": 880.66,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 110,
+      "customer_id": 24,
+      "amount": 297.76,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 111,
+      "customer_id": 52,
+      "amount": 648.98,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 112,
+      "customer_id": 75,
+      "amount": 253.97,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 113,
+      "customer_id": 4,
+      "amount": 409.01,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 114,
+      "customer_id": 43,
+      "amount": 762.44,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 115,
+      "customer_id": 89,
+      "amount": 470.44,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 116,
+      "customer_id": 5,
+      "amount": 281.83,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 117,
+      "customer_id": 48,
+      "amount": 221.97,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 118,
+      "customer_id": 12,
+      "amount": 971.46,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 119,
+      "customer_id": 67,
+      "amount": 248.48,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 120,
+      "customer_id": 93,
+      "amount": 105.48,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 121,
+      "customer_id": 49,
+      "amount": 230.84,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 122,
+      "customer_id": 20,
+      "amount": 229.75,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 123,
+      "customer_id": 62,
+      "amount": 749.12,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 124,
+      "customer_id": 7,
+      "amount": 877.62,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 125,
+      "customer_id": 6,
+      "amount": 148.96,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 126,
+      "customer_id": 35,
+      "amount": 622.9,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 127,
+      "customer_id": 37,
+      "amount": 608.82,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 128,
+      "customer_id": 77,
+      "amount": 403.88,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 129,
+      "customer_id": 66,
+      "amount": 458.15,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 130,
+      "customer_id": 68,
+      "amount": 505.53,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 131,
+      "customer_id": 10,
+      "amount": 256.48,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 132,
+      "customer_id": 81,
+      "amount": 866.07,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 133,
+      "customer_id": 47,
+      "amount": 250.81,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 134,
+      "customer_id": 93,
+      "amount": 280.88,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 135,
+      "customer_id": 86,
+      "amount": 761.21,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 136,
+      "customer_id": 29,
+      "amount": 983.84,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 137,
+      "customer_id": 18,
+      "amount": 635.63,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 138,
+      "customer_id": 27,
+      "amount": 924.93,
+      "order_date": "2024-02-01",
+      "year": 2024,
+      "month": 2
+    },
+    {
+      "order_id": 139,
+      "customer_id": 40,
+      "amount": 599.85,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 140,
+      "customer_id": 12,
+      "amount": 710.62,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 141,
+      "customer_id": 61,
+      "amount": 331.95,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 142,
+      "customer_id": 30,
+      "amount": 610.79,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 143,
+      "customer_id": 53,
+      "amount": 468.47,
+      "order_date": "2024-02-01",
+      "year": 2024,
+      "month": 2
+    },
+    {
+      "order_id": 144,
+      "customer_id": 54,
+      "amount": 298.68,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 145,
+      "customer_id": 84,
+      "amount": 493.33,
+      "order_date": "2024-02-01",
+      "year": 2024,
+      "month": 2
+    },
+    {
+      "order_id": 146,
+      "customer_id": 49,
+      "amount": 471.22,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 147,
+      "customer_id": 89,
+      "amount": 366.17,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 148,
+      "customer_id": 50,
+      "amount": 341.69,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 149,
+      "customer_id": 10,
+      "amount": 85.31,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 150,
+      "customer_id": 81,
+      "amount": 410.21,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 151,
+      "customer_id": 59,
+      "amount": 887.78,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 152,
+      "customer_id": 68,
+      "amount": 853.97,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 153,
+      "customer_id": 48,
+      "amount": 917.54,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 154,
+      "customer_id": 43,
+      "amount": 611.02,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 155,
+      "customer_id": 11,
+      "amount": 590.67,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 156,
+      "customer_id": 53,
+      "amount": 361.28,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 157,
+      "customer_id": 87,
+      "amount": 935.07,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 158,
+      "customer_id": 77,
+      "amount": 475.79,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 159,
+      "customer_id": 20,
+      "amount": 610.9,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 160,
+      "customer_id": 16,
+      "amount": 320.91,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 161,
+      "customer_id": 9,
+      "amount": 550.3,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 162,
+      "customer_id": 48,
+      "amount": 780.46,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 163,
+      "customer_id": 31,
+      "amount": 57.48,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 164,
+      "customer_id": 9,
+      "amount": 799.21,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 165,
+      "customer_id": 45,
+      "amount": 614.49,
+      "order_date": "2024-02-01",
+      "year": 2024,
+      "month": 2
+    },
+    {
+      "order_id": 166,
+      "customer_id": 32,
+      "amount": 523.75,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 167,
+      "customer_id": 98,
+      "amount": 771.21,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 168,
+      "customer_id": 7,
+      "amount": 755.14,
+      "order_date": "2024-02-01",
+      "year": 2024,
+      "month": 2
+    },
+    {
+      "order_id": 169,
+      "customer_id": 95,
+      "amount": 629.48,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 170,
+      "customer_id": 13,
+      "amount": 443.39,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 171,
+      "customer_id": 44,
+      "amount": 40.81,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 172,
+      "customer_id": 81,
+      "amount": 70.23,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 173,
+      "customer_id": 64,
+      "amount": 643.1,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 174,
+      "customer_id": 84,
+      "amount": 858.1,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 175,
+      "customer_id": 24,
+      "amount": 639.87,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 176,
+      "customer_id": 2,
+      "amount": 706.19,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 177,
+      "customer_id": 62,
+      "amount": 942.77,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 178,
+      "customer_id": 52,
+      "amount": 473.68,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 179,
+      "customer_id": 24,
+      "amount": 563.65,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 180,
+      "customer_id": 45,
+      "amount": 714.06,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 181,
+      "customer_id": 19,
+      "amount": 644.92,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 182,
+      "customer_id": 45,
+      "amount": 46.67,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 183,
+      "customer_id": 81,
+      "amount": 886.8,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 184,
+      "customer_id": 79,
+      "amount": 828.82,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 185,
+      "customer_id": 78,
+      "amount": 248.53,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 186,
+      "customer_id": 95,
+      "amount": 690.83,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 187,
+      "customer_id": 71,
+      "amount": 731.15,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 188,
+      "customer_id": 91,
+      "amount": 719.64,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 189,
+      "customer_id": 14,
+      "amount": 955.11,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 190,
+      "customer_id": 20,
+      "amount": 281.81,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 191,
+      "customer_id": 68,
+      "amount": 38.91,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 192,
+      "customer_id": 65,
+      "amount": 769.32,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 193,
+      "customer_id": 35,
+      "amount": 622.95,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 194,
+      "customer_id": 34,
+      "amount": 659.2,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 195,
+      "customer_id": 15,
+      "amount": 729.76,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 196,
+      "customer_id": 80,
+      "amount": 224.02,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 197,
+      "customer_id": 69,
+      "amount": 32.9,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 198,
+      "customer_id": 28,
+      "amount": 174.55,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 199,
+      "customer_id": 31,
+      "amount": 972.66,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 200,
+      "customer_id": 11,
+      "amount": 33.29,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 201,
+      "customer_id": 4,
+      "amount": 156.73,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 202,
+      "customer_id": 18,
+      "amount": 768.07,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 203,
+      "customer_id": 45,
+      "amount": 418.76,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 204,
+      "customer_id": 72,
+      "amount": 885.56,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 205,
+      "customer_id": 65,
+      "amount": 868.63,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 206,
+      "customer_id": 11,
+      "amount": 886.82,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 207,
+      "customer_id": 18,
+      "amount": 852.15,
+      "order_date": "2024-02-01",
+      "year": 2024,
+      "month": 2
+    },
+    {
+      "order_id": 208,
+      "customer_id": 90,
+      "amount": 907.52,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 209,
+      "customer_id": 21,
+      "amount": 944.47,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 210,
+      "customer_id": 96,
+      "amount": 293.29,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 211,
+      "customer_id": 43,
+      "amount": 502.97,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 212,
+      "customer_id": 52,
+      "amount": 25.87,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 213,
+      "customer_id": 97,
+      "amount": 238.62,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 214,
+      "customer_id": 24,
+      "amount": 624.17,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 215,
+      "customer_id": 28,
+      "amount": 202.59,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 216,
+      "customer_id": 7,
+      "amount": 630.5,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 217,
+      "customer_id": 91,
+      "amount": 918.88,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 218,
+      "customer_id": 79,
+      "amount": 56.55,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 219,
+      "customer_id": 19,
+      "amount": 62.34,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 220,
+      "customer_id": 32,
+      "amount": 567.96,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 221,
+      "customer_id": 76,
+      "amount": 92.5,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 222,
+      "customer_id": 69,
+      "amount": 409.13,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 223,
+      "customer_id": 36,
+      "amount": 309.78,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 224,
+      "customer_id": 43,
+      "amount": 117.97,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 225,
+      "customer_id": 11,
+      "amount": 983.99,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 226,
+      "customer_id": 76,
+      "amount": 484.51,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 227,
+      "customer_id": 80,
+      "amount": 626.96,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 228,
+      "customer_id": 91,
+      "amount": 422.04,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 229,
+      "customer_id": 44,
+      "amount": 340.37,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 230,
+      "customer_id": 33,
+      "amount": 962.09,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 231,
+      "customer_id": 79,
+      "amount": 213.41,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 232,
+      "customer_id": 51,
+      "amount": 558.21,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 233,
+      "customer_id": 50,
+      "amount": 665.37,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 234,
+      "customer_id": 74,
+      "amount": 20.82,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 235,
+      "customer_id": 15,
+      "amount": 236.68,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 236,
+      "customer_id": 18,
+      "amount": 645.89,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 237,
+      "customer_id": 29,
+      "amount": 599.38,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 238,
+      "customer_id": 22,
+      "amount": 361.33,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 239,
+      "customer_id": 70,
+      "amount": 684.75,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 240,
+      "customer_id": 66,
+      "amount": 672.58,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 241,
+      "customer_id": 39,
+      "amount": 717.69,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 242,
+      "customer_id": 73,
+      "amount": 836.84,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 243,
+      "customer_id": 93,
+      "amount": 38.91,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 244,
+      "customer_id": 90,
+      "amount": 500.4,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 245,
+      "customer_id": 5,
+      "amount": 237.64,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 246,
+      "customer_id": 52,
+      "amount": 872.82,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 247,
+      "customer_id": 22,
+      "amount": 532.35,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 248,
+      "customer_id": 30,
+      "amount": 532.2,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 249,
+      "customer_id": 3,
+      "amount": 205.68,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 250,
+      "customer_id": 44,
+      "amount": 985.41,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 251,
+      "customer_id": 24,
+      "amount": 569.43,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 252,
+      "customer_id": 73,
+      "amount": 740.59,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 253,
+      "customer_id": 56,
+      "amount": 303.15,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 254,
+      "customer_id": 29,
+      "amount": 470.52,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 255,
+      "customer_id": 32,
+      "amount": 898.33,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 256,
+      "customer_id": 46,
+      "amount": 293.49,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 257,
+      "customer_id": 39,
+      "amount": 629.96,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 258,
+      "customer_id": 60,
+      "amount": 409.27,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 259,
+      "customer_id": 90,
+      "amount": 839.62,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 260,
+      "customer_id": 66,
+      "amount": 825.2,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 261,
+      "customer_id": 79,
+      "amount": 739.29,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 262,
+      "customer_id": 31,
+      "amount": 428.06,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 263,
+      "customer_id": 92,
+      "amount": 383.24,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 264,
+      "customer_id": 75,
+      "amount": 481.22,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 265,
+      "customer_id": 17,
+      "amount": 836.86,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 266,
+      "customer_id": 80,
+      "amount": 789.11,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 267,
+      "customer_id": 89,
+      "amount": 591.19,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 268,
+      "customer_id": 67,
+      "amount": 614.54,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 269,
+      "customer_id": 59,
+      "amount": 231.18,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 270,
+      "customer_id": 9,
+      "amount": 884.55,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 271,
+      "customer_id": 49,
+      "amount": 170.79,
+      "order_date": "2024-02-01",
+      "year": 2024,
+      "month": 2
+    },
+    {
+      "order_id": 272,
+      "customer_id": 33,
+      "amount": 517.13,
+      "order_date": "2024-02-01",
+      "year": 2024,
+      "month": 2
+    },
+    {
+      "order_id": 273,
+      "customer_id": 98,
+      "amount": 236.61,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 274,
+      "customer_id": 60,
+      "amount": 736.13,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 275,
+      "customer_id": 70,
+      "amount": 752.25,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 276,
+      "customer_id": 30,
+      "amount": 782.93,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 277,
+      "customer_id": 61,
+      "amount": 492.58,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 278,
+      "customer_id": 49,
+      "amount": 671.61,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 279,
+      "customer_id": 99,
+      "amount": 355.39,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 280,
+      "customer_id": 12,
+      "amount": 618.05,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 281,
+      "customer_id": 99,
+      "amount": 907.23,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 282,
+      "customer_id": 28,
+      "amount": 587.94,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 283,
+      "customer_id": 63,
+      "amount": 997.88,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 284,
+      "customer_id": 56,
+      "amount": 882.76,
+      "order_date": "2024-02-01",
+      "year": 2024,
+      "month": 2
+    },
+    {
+      "order_id": 285,
+      "customer_id": 64,
+      "amount": 903.16,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 286,
+      "customer_id": 56,
+      "amount": 845.71,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 287,
+      "customer_id": 94,
+      "amount": 214.82,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 288,
+      "customer_id": 19,
+      "amount": 179.53,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 289,
+      "customer_id": 61,
+      "amount": 697.8,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 290,
+      "customer_id": 12,
+      "amount": 640.29,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 291,
+      "customer_id": 5,
+      "amount": 365.02,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 292,
+      "customer_id": 43,
+      "amount": 433.87,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 293,
+      "customer_id": 39,
+      "amount": 291.82,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 294,
+      "customer_id": 51,
+      "amount": 636.75,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 295,
+      "customer_id": 82,
+      "amount": 372.04,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 296,
+      "customer_id": 28,
+      "amount": 105.88,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 297,
+      "customer_id": 28,
+      "amount": 599.91,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 298,
+      "customer_id": 1,
+      "amount": 345.09,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 299,
+      "customer_id": 69,
+      "amount": 802.06,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 300,
+      "customer_id": 97,
+      "amount": 621.41,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 301,
+      "customer_id": 24,
+      "amount": 643.41,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 302,
+      "customer_id": 93,
+      "amount": 684.44,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 303,
+      "customer_id": 97,
+      "amount": 162.77,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 304,
+      "customer_id": 86,
+      "amount": 216.43,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 305,
+      "customer_id": 27,
+      "amount": 190.7,
+      "order_date": "2024-02-01",
+      "year": 2024,
+      "month": 2
+    },
+    {
+      "order_id": 306,
+      "customer_id": 93,
+      "amount": 303.82,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 307,
+      "customer_id": 49,
+      "amount": 566.97,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 308,
+      "customer_id": 52,
+      "amount": 706.5,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 309,
+      "customer_id": 43,
+      "amount": 714.95,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 310,
+      "customer_id": 7,
+      "amount": 416.66,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 311,
+      "customer_id": 71,
+      "amount": 932.86,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 312,
+      "customer_id": 16,
+      "amount": 273.5,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 313,
+      "customer_id": 88,
+      "amount": 33.45,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 314,
+      "customer_id": 22,
+      "amount": 382.72,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 315,
+      "customer_id": 81,
+      "amount": 695.16,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 316,
+      "customer_id": 44,
+      "amount": 937.52,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 317,
+      "customer_id": 93,
+      "amount": 16.41,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 318,
+      "customer_id": 38,
+      "amount": 266.18,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 319,
+      "customer_id": 27,
+      "amount": 884.39,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 320,
+      "customer_id": 74,
+      "amount": 513.06,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 321,
+      "customer_id": 26,
+      "amount": 994.69,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 322,
+      "customer_id": 67,
+      "amount": 133.34,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 323,
+      "customer_id": 34,
+      "amount": 745.63,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 324,
+      "customer_id": 92,
+      "amount": 695.92,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 325,
+      "customer_id": 19,
+      "amount": 702.73,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 326,
+      "customer_id": 76,
+      "amount": 258.23,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 327,
+      "customer_id": 69,
+      "amount": 528.62,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 328,
+      "customer_id": 20,
+      "amount": 192.75,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 329,
+      "customer_id": 19,
+      "amount": 771.32,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 330,
+      "customer_id": 1,
+      "amount": 391.04,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 331,
+      "customer_id": 89,
+      "amount": 451.97,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 332,
+      "customer_id": 89,
+      "amount": 51.88,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 333,
+      "customer_id": 89,
+      "amount": 710.56,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 334,
+      "customer_id": 48,
+      "amount": 36.49,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 335,
+      "customer_id": 100,
+      "amount": 90.33,
+      "order_date": "2024-02-01",
+      "year": 2024,
+      "month": 2
+    },
+    {
+      "order_id": 336,
+      "customer_id": 84,
+      "amount": 392.8,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 337,
+      "customer_id": 28,
+      "amount": 639.58,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 338,
+      "customer_id": 5,
+      "amount": 322.84,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 339,
+      "customer_id": 59,
+      "amount": 151.16,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 340,
+      "customer_id": 54,
+      "amount": 338.52,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 341,
+      "customer_id": 96,
+      "amount": 800.04,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 342,
+      "customer_id": 75,
+      "amount": 60.01,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 343,
+      "customer_id": 2,
+      "amount": 700.75,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 344,
+      "customer_id": 45,
+      "amount": 519.45,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 345,
+      "customer_id": 29,
+      "amount": 813.76,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 346,
+      "customer_id": 98,
+      "amount": 731.76,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 347,
+      "customer_id": 9,
+      "amount": 764.26,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 348,
+      "customer_id": 19,
+      "amount": 215.79,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 349,
+      "customer_id": 3,
+      "amount": 968.18,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 350,
+      "customer_id": 59,
+      "amount": 437.65,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 351,
+      "customer_id": 93,
+      "amount": 491.66,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 352,
+      "customer_id": 30,
+      "amount": 348.73,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 353,
+      "customer_id": 75,
+      "amount": 306.5,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 354,
+      "customer_id": 86,
+      "amount": 433.4,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 355,
+      "customer_id": 26,
+      "amount": 253.45,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 356,
+      "customer_id": 66,
+      "amount": 501.21,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 357,
+      "customer_id": 94,
+      "amount": 310.75,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 358,
+      "customer_id": 9,
+      "amount": 576.07,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 359,
+      "customer_id": 50,
+      "amount": 732.42,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 360,
+      "customer_id": 73,
+      "amount": 821.28,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 361,
+      "customer_id": 23,
+      "amount": 92.67,
+      "order_date": "2024-02-01",
+      "year": 2024,
+      "month": 2
+    },
+    {
+      "order_id": 362,
+      "customer_id": 66,
+      "amount": 802.69,
+      "order_date": "2024-02-01",
+      "year": 2024,
+      "month": 2
+    },
+    {
+      "order_id": 363,
+      "customer_id": 66,
+      "amount": 775.14,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 364,
+      "customer_id": 3,
+      "amount": 250.65,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 365,
+      "customer_id": 24,
+      "amount": 433.41,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 366,
+      "customer_id": 84,
+      "amount": 744.52,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 367,
+      "customer_id": 90,
+      "amount": 947.61,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 368,
+      "customer_id": 26,
+      "amount": 130.48,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 369,
+      "customer_id": 74,
+      "amount": 366.04,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 370,
+      "customer_id": 81,
+      "amount": 945.18,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 371,
+      "customer_id": 80,
+      "amount": 483.5,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 372,
+      "customer_id": 72,
+      "amount": 667.09,
+      "order_date": "2024-02-01",
+      "year": 2024,
+      "month": 2
+    },
+    {
+      "order_id": 373,
+      "customer_id": 1,
+      "amount": 948.29,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 374,
+      "customer_id": 81,
+      "amount": 343.47,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 375,
+      "customer_id": 64,
+      "amount": 635.79,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 376,
+      "customer_id": 37,
+      "amount": 66.56,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 377,
+      "customer_id": 25,
+      "amount": 499.91,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 378,
+      "customer_id": 7,
+      "amount": 17.99,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 379,
+      "customer_id": 94,
+      "amount": 138.01,
+      "order_date": "2024-02-01",
+      "year": 2024,
+      "month": 2
+    },
+    {
+      "order_id": 380,
+      "customer_id": 16,
+      "amount": 461.24,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 381,
+      "customer_id": 70,
+      "amount": 700.27,
+      "order_date": "2024-02-01",
+      "year": 2024,
+      "month": 2
+    },
+    {
+      "order_id": 382,
+      "customer_id": 86,
+      "amount": 716.95,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 383,
+      "customer_id": 30,
+      "amount": 301.18,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 384,
+      "customer_id": 91,
+      "amount": 869.15,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 385,
+      "customer_id": 59,
+      "amount": 250.33,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 386,
+      "customer_id": 98,
+      "amount": 456.06,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 387,
+      "customer_id": 6,
+      "amount": 188.83,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 388,
+      "customer_id": 55,
+      "amount": 459.49,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 389,
+      "customer_id": 50,
+      "amount": 76.71,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 390,
+      "customer_id": 34,
+      "amount": 755.81,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 391,
+      "customer_id": 53,
+      "amount": 383.51,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 392,
+      "customer_id": 35,
+      "amount": 989.35,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 393,
+      "customer_id": 63,
+      "amount": 369.45,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 394,
+      "customer_id": 50,
+      "amount": 347.44,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 395,
+      "customer_id": 6,
+      "amount": 561.34,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 396,
+      "customer_id": 2,
+      "amount": 830.13,
+      "order_date": "2024-02-01",
+      "year": 2024,
+      "month": 2
+    },
+    {
+      "order_id": 397,
+      "customer_id": 39,
+      "amount": 707.89,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 398,
+      "customer_id": 55,
+      "amount": 260.82,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 399,
+      "customer_id": 34,
+      "amount": 92.52,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 400,
+      "customer_id": 18,
+      "amount": 121.46,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 401,
+      "customer_id": 33,
+      "amount": 423.88,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 402,
+      "customer_id": 78,
+      "amount": 150.01,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 403,
+      "customer_id": 81,
+      "amount": 692.55,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 404,
+      "customer_id": 98,
+      "amount": 716.6,
+      "order_date": "2024-02-01",
+      "year": 2024,
+      "month": 2
+    },
+    {
+      "order_id": 405,
+      "customer_id": 46,
+      "amount": 247.07,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 406,
+      "customer_id": 64,
+      "amount": 984.56,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 407,
+      "customer_id": 39,
+      "amount": 938.69,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 408,
+      "customer_id": 74,
+      "amount": 998.79,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 409,
+      "customer_id": 60,
+      "amount": 492.99,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 410,
+      "customer_id": 62,
+      "amount": 822.59,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 411,
+      "customer_id": 100,
+      "amount": 444.68,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 412,
+      "customer_id": 68,
+      "amount": 630.09,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 413,
+      "customer_id": 100,
+      "amount": 763.85,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 414,
+      "customer_id": 9,
+      "amount": 204.12,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 415,
+      "customer_id": 32,
+      "amount": 285.98,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 416,
+      "customer_id": 73,
+      "amount": 196.71,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 417,
+      "customer_id": 26,
+      "amount": 115.46,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 418,
+      "customer_id": 41,
+      "amount": 655.64,
+      "order_date": "2024-02-01",
+      "year": 2024,
+      "month": 2
+    },
+    {
+      "order_id": 419,
+      "customer_id": 24,
+      "amount": 682.97,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 420,
+      "customer_id": 92,
+      "amount": 290.93,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 421,
+      "customer_id": 41,
+      "amount": 499.84,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 422,
+      "customer_id": 32,
+      "amount": 244.91,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 423,
+      "customer_id": 31,
+      "amount": 922.87,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 424,
+      "customer_id": 68,
+      "amount": 520.24,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 425,
+      "customer_id": 74,
+      "amount": 53.51,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 426,
+      "customer_id": 93,
+      "amount": 196.68,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 427,
+      "customer_id": 23,
+      "amount": 62.37,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 428,
+      "customer_id": 54,
+      "amount": 516.49,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 429,
+      "customer_id": 21,
+      "amount": 901.07,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 430,
+      "customer_id": 93,
+      "amount": 974.34,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 431,
+      "customer_id": 22,
+      "amount": 926.04,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 432,
+      "customer_id": 30,
+      "amount": 91.78,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 433,
+      "customer_id": 28,
+      "amount": 590.68,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 434,
+      "customer_id": 99,
+      "amount": 715.4,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 435,
+      "customer_id": 19,
+      "amount": 906.81,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 436,
+      "customer_id": 42,
+      "amount": 941.93,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 437,
+      "customer_id": 71,
+      "amount": 998.0,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 438,
+      "customer_id": 74,
+      "amount": 584.85,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 439,
+      "customer_id": 31,
+      "amount": 380.0,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 440,
+      "customer_id": 46,
+      "amount": 138.25,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 441,
+      "customer_id": 71,
+      "amount": 261.59,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 442,
+      "customer_id": 95,
+      "amount": 202.43,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 443,
+      "customer_id": 16,
+      "amount": 783.26,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 444,
+      "customer_id": 15,
+      "amount": 735.77,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 445,
+      "customer_id": 6,
+      "amount": 74.74,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 446,
+      "customer_id": 33,
+      "amount": 311.13,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 447,
+      "customer_id": 45,
+      "amount": 930.56,
+      "order_date": "2024-02-01",
+      "year": 2024,
+      "month": 2
+    },
+    {
+      "order_id": 448,
+      "customer_id": 15,
+      "amount": 22.35,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 449,
+      "customer_id": 48,
+      "amount": 875.89,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 450,
+      "customer_id": 68,
+      "amount": 225.0,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 451,
+      "customer_id": 32,
+      "amount": 286.21,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 452,
+      "customer_id": 42,
+      "amount": 336.15,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 453,
+      "customer_id": 22,
+      "amount": 765.19,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 454,
+      "customer_id": 21,
+      "amount": 234.51,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 455,
+      "customer_id": 26,
+      "amount": 658.91,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 456,
+      "customer_id": 7,
+      "amount": 938.57,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 457,
+      "customer_id": 13,
+      "amount": 285.48,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 458,
+      "customer_id": 3,
+      "amount": 498.19,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 459,
+      "customer_id": 92,
+      "amount": 308.14,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 460,
+      "customer_id": 78,
+      "amount": 252.12,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 461,
+      "customer_id": 66,
+      "amount": 763.63,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 462,
+      "customer_id": 45,
+      "amount": 524.85,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 463,
+      "customer_id": 90,
+      "amount": 271.64,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 464,
+      "customer_id": 73,
+      "amount": 405.84,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 465,
+      "customer_id": 69,
+      "amount": 225.43,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 466,
+      "customer_id": 76,
+      "amount": 745.14,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 467,
+      "customer_id": 16,
+      "amount": 262.12,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 468,
+      "customer_id": 16,
+      "amount": 846.97,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 469,
+      "customer_id": 83,
+      "amount": 280.54,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 470,
+      "customer_id": 54,
+      "amount": 570.92,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 471,
+      "customer_id": 39,
+      "amount": 257.02,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 472,
+      "customer_id": 72,
+      "amount": 200.09,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 473,
+      "customer_id": 60,
+      "amount": 147.07,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 474,
+      "customer_id": 41,
+      "amount": 453.65,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 475,
+      "customer_id": 2,
+      "amount": 855.17,
+      "order_date": "2024-07-01",
+      "year": 2024,
+      "month": 7
+    },
+    {
+      "order_id": 476,
+      "customer_id": 95,
+      "amount": 547.67,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 477,
+      "customer_id": 61,
+      "amount": 724.91,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 478,
+      "customer_id": 43,
+      "amount": 41.37,
+      "order_date": "2024-08-01",
+      "year": 2024,
+      "month": 8
+    },
+    {
+      "order_id": 479,
+      "customer_id": 9,
+      "amount": 401.24,
+      "order_date": "2024-02-01",
+      "year": 2024,
+      "month": 2
+    },
+    {
+      "order_id": 480,
+      "customer_id": 84,
+      "amount": 809.79,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 481,
+      "customer_id": 13,
+      "amount": 693.29,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 482,
+      "customer_id": 87,
+      "amount": 513.5,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 483,
+      "customer_id": 1,
+      "amount": 688.15,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 484,
+      "customer_id": 64,
+      "amount": 386.93,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 485,
+      "customer_id": 41,
+      "amount": 800.06,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 486,
+      "customer_id": 29,
+      "amount": 384.52,
+      "order_date": "2024-11-01",
+      "year": 2024,
+      "month": 11
+    },
+    {
+      "order_id": 487,
+      "customer_id": 87,
+      "amount": 556.17,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 488,
+      "customer_id": 19,
+      "amount": 432.89,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 489,
+      "customer_id": 4,
+      "amount": 888.37,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 490,
+      "customer_id": 99,
+      "amount": 368.37,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 491,
+      "customer_id": 52,
+      "amount": 699.44,
+      "order_date": "2024-05-01",
+      "year": 2024,
+      "month": 5
+    },
+    {
+      "order_id": 492,
+      "customer_id": 79,
+      "amount": 343.05,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    },
+    {
+      "order_id": 493,
+      "customer_id": 73,
+      "amount": 843.01,
+      "order_date": "2024-10-01",
+      "year": 2024,
+      "month": 10
+    },
+    {
+      "order_id": 494,
+      "customer_id": 51,
+      "amount": 900.67,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 495,
+      "customer_id": 98,
+      "amount": 840.41,
+      "order_date": "2024-04-01",
+      "year": 2024,
+      "month": 4
+    },
+    {
+      "order_id": 496,
+      "customer_id": 96,
+      "amount": 705.31,
+      "order_date": "2024-12-01",
+      "year": 2024,
+      "month": 12
+    },
+    {
+      "order_id": 497,
+      "customer_id": 34,
+      "amount": 120.32,
+      "order_date": "2024-01-01",
+      "year": 2024,
+      "month": 1
+    },
+    {
+      "order_id": 498,
+      "customer_id": 25,
+      "amount": 737.95,
+      "order_date": "2024-09-01",
+      "year": 2024,
+      "month": 9
+    },
+    {
+      "order_id": 499,
+      "customer_id": 20,
+      "amount": 105.26,
+      "order_date": "2024-06-01",
+      "year": 2024,
+      "month": 6
+    },
+    {
+      "order_id": 500,
+      "customer_id": 59,
+      "amount": 271.83,
+      "order_date": "2024-03-01",
+      "year": 2024,
+      "month": 3
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "2024-11": {
+    "total_orders": 42,
+    "total_amount": 23462.88,
+    "unique_customers": 35,
+    "avg_order_amount": 558.64
+  },
+  "2024-05": {
+    "total_orders": 49,
+    "total_amount": 26406.79,
+    "unique_customers": 40,
+    "avg_order_amount": 538.91
+  },
+  "2024-08": {
+    "total_orders": 45,
+    "total_amount": 20463.91,
+    "unique_customers": 40,
+    "avg_order_amount": 454.75
+  },
+  "2024-03": {
+    "total_orders": 55,
+    "total_amount": 27477.81,
+    "unique_customers": 46,
+    "avg_order_amount": 499.6
+  },
+  "2024-01": {
+    "total_orders": 40,
+    "total_amount": 20292.18,
+    "unique_customers": 28,
+    "avg_order_amount": 507.3
+  },
+  "2024-07": {
+    "total_orders": 36,
+    "total_amount": 18636.09,
+    "unique_customers": 31,
+    "avg_order_amount": 517.67
+  },
+  "2024-06": {
+    "total_orders": 40,
+    "total_amount": 19783.9,
+    "unique_customers": 30,
+    "avg_order_amount": 494.6
+  },
+  "2024-04": {
+    "total_orders": 33,
+    "total_amount": 19781.22,
+    "unique_customers": 26,
+    "avg_order_amount": 599.43
+  },
+  "2024-12": {
+    "total_orders": 47,
+    "total_amount": 26170.07,
+    "unique_customers": 35,
+    "avg_order_amount": 556.81
+  },
+  "2024-10": {
+    "total_orders": 41,
+    "total_amount": 21501.56,
+    "unique_customers": 35,
+    "avg_order_amount": 524.43
+  },
+  "2024-02": {
+    "total_orders": 28,
+    "total_amount": 15294.66,
+    "unique_customers": 25,
+    "avg_order_amount": 546.24
+  },
+  "2024-09": {
+    "total_orders": 44,
+    "total_amount": 21841.55,
+    "unique_customers": 35,
+    "avg_order_amount": 496.4
+  }
+}
