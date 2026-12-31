@@ -1,0 +1,28 @@
+
+Running JOB 1: prepare
+build-info.json created
+test-report.json created
+Application artifacts generated
+  PASS: prepare produced build-info.json (build-info.json present)
+  PASS: prepare produced artifacts/source dir (artifacts/source/build-info.json present)
+
+Running JOB 2: build
+  PASS: build received prepare's artifacts/source (artifacts/source/build-info.json present)
+Starting build process...
+build-info.json created
+test-report.json created
+Application artifacts generated
+Build process completed successfully
+total 16
+drwxrwxr-x 2 ubuntu docker 4096 Dec 31 05:28 .
+drwxrwxr-x 6 ubuntu docker 4096 Dec 31 05:28 ..
+-rw-rw-r-- 1 ubuntu docker  172 Dec 31 05:28 README.txt
+-rw-rw-r-- 1 ubuntu docker   28 Dec 31 05:28 app-binary
+  PASS: build produced build/app-binary (build/app-binary present)
+  PASS: build produced artifacts/build/build-info.json (artifacts/build/build-info.json present)
+
+Running JOB 3: test
+  FAIL: test received build's artifacts/build (artifacts/build/build-info.json missing)
+Traceback (most recent call last):
+  File "<string>", line 3, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: 'artifacts/build/build-info.json'

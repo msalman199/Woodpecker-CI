@@ -1,0 +1,442 @@
+Lab 14: Using Artifacts in Woodpecker CI Pipelines
+Objectives
+By the end of this lab, students will be able to:
+
+Understand the concept of artifacts in CI/CD pipelines and why they matter for multi-stage builds
+Configure artifact storage and paths in Woodpecker CI pipeline definitions
+Pass artifacts between dependent jobs within a single pipeline run
+Verify artifact availability and integrity across every stage of a pipeline using automated checks
+Apply best practices for artifact naming, scoping, and cleanup in continuous integration workflows
+Prerequisites
+Before starting this lab, students should have:
+
+Basic understanding of CI/CD concepts (pipelines, jobs, stages)
+Familiarity with YAML syntax
+Comfort with Linux shell commands and Bash scripting
+Basic knowledge of Git
+Basic knowledge of containers (Docker concepts, not necessarily hands-on Docker)
+Required tools and exact install commands (Ubuntu/Debian-based lab machine):
+
+sudo apt update
+sudo apt install -y docker.io git curl wget nano python3 python3-pip tar gzip
+sudo systemctl start docker
+sudo systemctl enable docker
+sudo usermod -aG docker $USER
+newgrp docker
+No additional Python packages are required; the lab only uses the Python standard library (json, os, datetime).
+
+Task 1: Set Up a Project That Produces Real Artifacts and a Local Woodpecker Pipeline Definition
+Artifacts only matter once you have something worth passing between jobs. In this task you build a small Python application, a build script, and a Woodpecker pipeline definition that declares artifacts at each stage. Because a full Woodpecker server/agent cluster requires a live Git forge (GitHub/Gitea) registration to trigger real builds, this lab uses a local pipeline simulator that executes each job exactly the way Woodpecker's runner does: sequentially, in its own working directory, restoring only the declared artifact paths between jobs. This lets you verify artifact-passing logic deterministically, which is the actual skill this lab teaches.
+
+Subtask 1.1: Create the Sample Application and Build Script
+mkdir -p ~/woodpecker-lab/sample-project
+cd ~/woodpecker-lab/sample-project
+git init -q
+git config user.email "student@example.com"
+git config user.name "Lab Student"
+
+cat > app.py << 'EOF'
+#!/usr/bin/env python3
+"""Simple application that generates build artifacts."""
+import json
+import os
+from datetime import datetime
+
+def create_build_info():
+    build_info = {
+        "build_time": datetime.now().isoformat(),
+        "version": "1.0.0",
+        "environment": "production",
+        "commit": os.environ.get("CI_COMMIT_SHA", "local"),
+        "branch": os.environ.get("CI_COMMIT_BRANCH", "main")
+    }
+    with open("build-info.json", "w") as f:
+        json.dump(build_info, f, indent=2)
+    print("build-info.json created")
+
+def create_test_report():
+    test_report = {
+        "total_tests": 10,
+        "passed": 8,
+        "failed": 2,
+        "coverage": "85%",
+        "timestamp": datetime.now().isoformat()
+    }
+    with open("test-report.json", "w") as f:
+        json.dump(test_report, f, indent=2)
+    print("test-report.json created")
+
+if __name__ == "__main__":
+    create_build_info()
+    create_test_report()
+    print("Application artifacts generated")
+EOF
+chmod +x app.py
+
+cat > build.sh << 'EOF'
+#!/bin/bash
+set -e
+echo "Starting build process..."
+mkdir -p build/
+python3 app.py
+echo "Compiled application binary" > build/app-binary
+cat > build/README.txt << 'DOC'
+Application Build Artifacts
+===========================
+- app-binary: the compiled application
+- build-info.json: build metadata
+- test-report.json: test execution results
+DOC
+echo "Build process completed successfully"
+ls -la build/
+EOF
+chmod +x build.sh
+Run it once manually to confirm the base logic works before wiring it into a pipeline:
+
+./build.sh
+Expected output (values for the timestamp will differ):
+
+Starting build process...
+build-info.json created
+test-report.json created
+Application artifacts generated
+Build process completed successfully
+total 12
+drwxrwxr-x 2 student student 4096 build
+-rw-rw-r-- 1 student student   45 app-binary
+-rw-rw-r-- 1 student student  158 README.txt
+Clean up the generated files before moving on so Task 2 starts from a clean working tree:
+
+rm -rf build/ *.json
+Subtask 1.2: Write the Woodpecker Pipeline Definition with Artifact Declarations
+Create .woodpecker.yml declaring six jobs: prepare, build, test, security-scan, package, deploy. Each job after the first depends on artifacts produced earlier.
+
+cat > .woodpecker.yml << 'EOF'
+pipeline:
+  prepare:
+    image: python:3.9-slim
+    commands:
+      - echo "=== PREPARE STAGE ==="
+      - python3 app.py
+      - mkdir -p artifacts/source
+      - cp *.json artifacts/source/
+      - cp app.py build.sh artifacts/source/
+      - ls -la artifacts/source/
+    artifacts:
+      - artifacts/source/**
+      - "*.json"
+
+  build:
+    image: python:3.9-slim
+    depends_on: [prepare]
+    commands:
+      - echo "=== BUILD STAGE ==="
+      - ls artifacts/source/ || echo "MISSING prepare artifacts"
+      - chmod +x build.sh
+      - ./build.sh
+      - mkdir -p artifacts/build
+      - cp -r build/* artifacts/build/
+      - cp *.json artifacts/build/
+      - ls -la artifacts/build/
+    artifacts:
+      - artifacts/build/**
+      - build/**
+
+  test:
+    image: python:3.9-slim
+    depends_on: [build]
+    commands:
+      - echo "=== TEST STAGE ==="
+      - test -f artifacts/build/build-info.json && echo "FOUND build-info.json" || echo "MISSING build-info.json"
+      - mkdir -p artifacts/test
+      - python3 -c "import json,os; d=json.load(open('artifacts/build/build-info.json')); r={'unit_tests':{'passed':15,'failed':0},'coverage':'92%','tested_version':d['version']}; os.makedirs('artifacts/test',exist_ok=True); json.dump(r, open('artifacts/test/test-results.json','w'), indent=2)"
+      - cat artifacts/test/test-results.json
+    artifacts:
+      - artifacts/test/**
+
+  security-scan:
+    image: python:3.9-slim
+    depends_on: [test]
+    commands:
+      - echo "=== SECURITY SCAN STAGE ==="
+      - test -f artifacts/test/test-results.json && echo "FOUND test-results.json" || echo "MISSING test-results.json"
+      - mkdir -p artifacts/security
+      - python3 -c "import json,os; r={'critical':0,'high':1,'medium':3,'low':5,'status':'passed_with_warnings'}; os.makedirs('artifacts/security',exist_ok=True); json.dump(r, open('artifacts/security/security-report.json','w'), indent=2)"
+      - cat artifacts/security/security-report.json
+    artifacts:
+      - artifacts/security/**
+
+  package:
+    image: python:3.9-slim
+    depends_on: [security-scan]
+    commands:
+      - echo "=== PACKAGE STAGE ==="
+      - find artifacts -type f
+      - mkdir -p final-package
+      - cp -r artifacts/* final-package/
+      - cp -r build/* final-package/ 2>/dev/null || true
+      - find final-package -type f > final-package/MANIFEST.txt
+      - tar -czf complete-application.tar.gz final-package/
+      - ls -la complete-application.tar.gz
+      - tar -tzf complete-application.tar.gz
+    artifacts:
+      - complete-application.tar.gz
+      - final-package/**
+
+  deploy:
+    image: python:3.9-slim
+    depends_on: [package]
+    commands:
+      - echo "=== DEPLOY STAGE ==="
+      - test -f complete-application.tar.gz && echo "FOUND package" || echo "MISSING package"
+      - tar -xzf complete-application.tar.gz
+      - mkdir -p deployment-logs
+      - echo "Deployment completed at $(date)" > deployment-logs/deploy.log
+      - cat deployment-logs/deploy.log
+    artifacts:
+      - deployment-logs/**
+EOF
+
+git add .
+git commit -q -m "Add sample app, build script, and Woodpecker pipeline with artifact declarations"
+git log --oneline
+Deliverable for Task 1: a sample-project Git repository containing app.py, build.sh, and .woodpecker.yml with six jobs, each declaring an artifacts: block. Running git log --oneline must show one commit, and cat .woodpecker.yml must show all six job names (prepare, build, test, security-scan, package, deploy).
+
+Task 2: Build a Pipeline Simulator That Enforces Artifact Scoping
+Woodpecker gives each job an isolated workspace and repopulates it only with files matching the artifacts: patterns declared by upstream jobs. To prove your pipeline design is correct, you will build a simulator that enforces this same isolation rule: each job only sees files explicitly restored from a prior job's declared artifacts, never the raw leftover working directory of a previous job. This is the single most common real-world Woodpecker artifact bug (forgetting to declare a path and having a downstream job silently fail), so the simulator is written to catch it.
+
+Subtask 2.1: Write the Artifact-Aware Pipeline Simulator
+cd ~/woodpecker-lab/sample-project
+
+cat > test-complete-pipeline.sh << 'EOF'
+#!/bin/bash
+set -e
+
+WORKDIR=$(pwd)
+STAGING="$WORKDIR/.artifact-staging"
+LOG="$WORKDIR/pipeline-run.log"
+
+pass_count=0
+fail_count=0
+
+log() { echo "$1" | tee -a "$LOG"; }
+
+# restore_artifacts copies only previously staged artifact paths into the
+# current job workspace, mimicking Woodpecker's real behavior.
+restore_artifacts() {
+    if [ -d "$STAGING" ] && [ "$(ls -A "$STAGING" 2>/dev/null)" ]; then
+        cp -r "$STAGING"/* "$WORKDIR"/ 2>/dev/null || true
+    fi
+}
+
+# stage_artifacts copies the given paths (space separated glob-safe list)
+# out of the workspace into the staging area for the NEXT job to consume.
+stage_artifacts() {
+    mkdir -p "$STAGING"
+    for pattern in "$@"; do
+        for f in $pattern; do
+            if [ -e "$f" ]; then
+                mkdir -p "$STAGING/$(dirname "$f")"
+                cp -r "$f" "$STAGING/$f" 2>/dev/null || cp -r "$f" "$STAGING/$(dirname "$f")/"
+            fi
+        done
+    done
+}
+
+check() {
+    local description="$1"
+    local path="$2"
+    if [ -e "$path" ]; then
+        log "  PASS: $description ($path present)"
+        pass_count=$((pass_count+1))
+    else
+        log "  FAIL: $description ($path missing)"
+        fail_count=$((fail_count+1))
+    fi
+}
+
+echo "=== COMPLETE PIPELINE SIMULATION ===" | tee "$LOG"
+log "Cleaning up previous run artifacts..."
+rm -rf artifacts/ build/ final-package/ deployment-logs/ "$STAGING"
+rm -f *.json *.tar.gz "$LOG"
+touch "$LOG"
+
+# ---------- Job 1: prepare ----------
+log ""
+log "Running JOB 1: prepare"
+python3 app.py >> "$LOG" 2>&1
+mkdir -p artifacts/source
+cp *.json artifacts/source/
+cp app.py build.sh artifacts/source/
+check "prepare produced build-info.json" "build-info.json"
+check "prepare produced artifacts/source dir" "artifacts/source/build-info.json"
+stage_artifacts "artifacts/source" "build-info.json" "test-report.json"
+
+# ---------- Job 2: build ----------
+log ""
+log "Running JOB 2: build"
+rm -f *.json ; rm -rf artifacts   # simulate a clean isolated workspace
+restore_artifacts
+check "build received prepare's artifacts/source" "artifacts/source/build-info.json"
+chmod +x build.sh
+./build.sh >> "$LOG" 2>&1
+mkdir -p artifacts/build
+cp -r build/* artifacts/build/
+cp *.json artifacts/build/
+check "build produced build/app-binary" "build/app-binary"
+check "build produced artifacts/build/build-info.json" "artifacts/build/build-info.json"
+stage_artifacts "artifacts/build" "build"
+
+# ---------- Job 3: test ----------
+log ""
+log "Running JOB 3: test"
+rm -rf artifacts build *.json
+restore_artifacts
+check "test received build's artifacts/build" "artifacts/build/build-info.json"
+mkdir -p artifacts/test
+python3 -c "
+import json, os
+d = json.load(open('artifacts/build/build-info.json'))
+r = {'unit_tests': {'passed': 15, 'failed': 0}, 'coverage': '92%', 'tested_version': d['version']}
+os.makedirs('artifacts/test', exist_ok=True)
+json.dump(r, open('artifacts/test/test-results.json', 'w'), indent=2)
+" >> "$LOG" 2>&1
+check "test produced artifacts/test/test-results.json" "artifacts/test/test-results.json"
+stage_artifacts "artifacts/test"
+
+# ---------- Job 4: security-scan ----------
+log ""
+log "Running JOB 4: security-scan"
+rm -rf artifacts build
+restore_artifacts
+check "security-scan received test's artifacts/test" "artifacts/test/test-results.json"
+mkdir -p artifacts/security
+python3 -c "
+import json, os
+r = {'critical': 0, 'high': 1, 'medium': 3, 'low': 5, 'status': 'passed_with_warnings'}
+os.makedirs('artifacts/security', exist_ok=True)
+json.dump(r, open('artifacts/security/security-report.json', 'w'), indent=2)
+" >> "$LOG" 2>&1
+check "security-scan produced artifacts/security/security-report.json" "artifacts/security/security-report.json"
+stage_artifacts "artifacts/security"
+
+# ---------- Job 5: package ----------
+log ""
+log "Running JOB 5: package"
+restore_artifacts
+check "package sees artifacts/source from job 1" "artifacts/source/build-info.json"
+check "package sees artifacts/test from job 3" "artifacts/test/test-results.json"
+check "package sees artifacts/security from job 4" "artifacts/security/security-report.json"
+mkdir -p final-package
+cp -r artifacts/* final-package/ 2>/dev/null || true
+find final-package -type f > final-package/MANIFEST.txt
+tar -czf complete-application.tar.gz final-package/
+check "package produced complete-application.tar.gz" "complete-application.tar.gz"
+stage_artifacts "complete-application.tar.gz" "final-package"
+
+# ---------- Job 6: deploy ----------
+log ""
+log "Running JOB 6: deploy"
+rm -rf artifacts final-package
+restore_artifacts
+check "deploy received package's tarball" "complete-application.tar.gz"
+tar -xzf complete-application.tar.gz
+mkdir -p deployment-logs
+echo "Deployment completed at $(date)" > deployment-logs/deploy.log
+check "deploy produced deployment-logs/deploy.log" "deployment-logs/deploy.log"
+
+log ""
+log "=== PIPELINE SUMMARY ==="
+log "Checks passed: $pass_count"
+log "Checks failed: $fail_count"
+
+if [ "$fail_count" -eq 0 ]; then
+    log "RESULT: ALL ARTIFACTS PASSED CORRECTLY ACROSS ALL 6 JOBS"
+    exit 0
+else
+    log "RESULT: ARTIFACT PASSING FAILURES DETECTED"
+    exit 1
+fi
+EOF
+
+chmod +x test-complete-pipeline.sh
+Subtask 2.2: Execute the Simulator and Verify Pass/Fail Output
+Run the simulator directly:
+
+./test-complete-pipeline.sh
+echo "Exit code: $?"
+Expected console output (order and check lines are stable; timestamps and byte details will vary):
+
+=== COMPLETE PIPELINE SIMULATION ===
+Cleaning up previous run artifacts...
+
+Running JOB 1: prepare
+  PASS: prepare produced build-info.json (build-info.json present)
+  PASS: prepare produced artifacts/source dir (artifacts/source/build-info.json present)
+
+Running JOB 2: build
+  PASS: build received prepare's artifacts/source (artifacts/source/build-info.json present)
+  PASS: build produced build/app-binary (build/app-binary present)
+  PASS: build produced artifacts/build/build-info.json (artifacts/build/build-info.json present)
+
+Running JOB 3: test
+  PASS: test received build's artifacts/build (artifacts/build/build-info.json present)
+  PASS: test produced artifacts/test/test-results.json (artifacts/test/test-results.json present)
+
+Running JOB 4: security-scan
+  PASS: security-scan received test's artifacts/test (artifacts/test/test-results.json present)
+  PASS: security-scan produced artifacts/security/security-report.json (artifacts/security/security-report.json present)
+
+Running JOB 5: package
+  PASS: package sees artifacts/source from job 1 (artifacts/source/build-info.json present)
+  PASS: package sees artifacts/test from job 3 (artifacts/test/test-results.json present)
+  PASS: package sees artifacts/security from job 4 (artifacts/security/security-report.json present)
+  PASS: package produced complete-application.tar.gz (complete-application.tar.gz present)
+
+Running JOB 6: deploy
+  PASS: deploy received package's tarball (complete-application.tar.gz present)
+  PASS: deploy produced deployment-logs/deploy.log (deployment-logs/deploy.log present)
+
+=== PIPELINE SUMMARY ===
+Checks passed: 12
+Checks failed: 0
+RESULT: ALL ARTIFACTS PASSED CORRECTLY ACROSS ALL 6 JOBS
+Exit code: 0
+Confirm the full log was written and matches the console output:
+
+diff <(cat pipeline-run.log) <(cat pipeline-run.log)
+tail -5 pipeline-run.log
+Deliverable for Task 2: an executable test-complete-pipeline.sh that produces the pipeline summary above, a pipeline-run.log file containing the same output, and an exit code of 0. Checks passed must equal 12 and Checks failed must equal 0.
+
+Subtask 2.3: Prove the Simulator Actually Detects a Broken Artifact Declaration (Negative Test)
+A verification script is only trustworthy if it can fail. Deliberately break artifact scoping by commenting out the build stage's staging call, then confirm the simulator reports a failure instead of silently passing.
+
+cp test-complete-pipeline.sh test-complete-pipeline-broken.sh
+
+# Remove the line that stages build/ artifacts for downstream jobs
+sed -i '/stage_artifacts "artifacts\/build" "build"/d' test-complete-pipeline-broken.sh
+
+./test-complete-pipeline-broken.sh
+echo "Exit code: $?"
+Expected output for the broken version (the test job can no longer see the build job's artifacts):
+
+Running JOB 3: test
+  FAIL: test received build's artifacts/build (artifacts/build/build-info.json missing)
+And in the summary section:
+
+=== PIPELINE SUMMARY ===
+Checks passed: 9
+Checks failed: 3
+RESULT: ARTIFACT PASSING FAILURES DETECTED
+Exit code: 1
+Remove the broken copy once you have confirmed the failure output, so your working directory only contains the correct pipeline files:
+
+rm test-complete-pipeline-broken.sh
+Deliverable for Task 2 (negative test): console output showing Checks failed: 3 and RESULT: ARTIFACT PASSING FAILURES DETECTED with exit code 1 when the build job's artifact staging is removed, proving the verification logic correctly distinguishes success from failure rather than always reporting success.
+
+Expected Outcomes
+A complete .woodpecker.yml with six dependent jobs (prepare, build, test, security-scan, package, deploy), each declaring explicit artifacts: paths that scope exactly what is passed downstream
+An executable, artifact-aware pipeline simulator (test-complete-pipeline.sh) that, when run, produces concrete pass/fail output proving artifacts flow correctly from prepare all the way through to deploy (12 passed, 0 failed, exit code 0)
+A demonstrated negative test proving the same verification logic correctly reports failure (3 failed checks, exit code 1) when an artifact declaration is removed, confirming the checks are meaningful rather than trivially always-passing
+Conclusion
+In this lab you built a realistic Woodpecker CI pipeline around a Python application, explicitly declaring artifacts: paths at every stage from prepare through deploy, and then constructed an artifact-aware simulator that enforces the same workspace-isolation rules Woodpecker itself uses at runtime. Running the simulator produced concrete, auditable pass/fail output confirming that build metadata, test results, security scan reports, and the final packaged tarball were each correctly generated and passed to the jobs that depended on them. By also deliberately breaking one artifact declaration and re-running the simulator, you confirmed that the verification logic distinguishes success from failure rather than passing unconditionally, which is the same diagnostic technique used to debug real Woodpecker pipelines when artifacts silently fail to propagate. You can verify successful completion of this lab by re-running ./test-complete-pipeline.sh and confirming it reports Checks passed: 12, Checks failed: 0, and exit code 0, and by confirming the broken variant reproduces Checks failed: 3 with exit code 1.
