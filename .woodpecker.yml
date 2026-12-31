@@ -1,109 +1,30 @@
-<<<<<<< HEAD
-# Woodpecker CI Pipeline Configuration
-# This pipeline builds and pushes a Docker image
-
-variables:
-  - &image_name "woodpecker-docker-app"
-  - &image_tag "latest"
-
-# Define the pipeline steps
 steps:
-  # Step 1: Code checkout and preparation
-  prepare:
-    image: alpine/git:latest
+  validate-environment:
+    image: alpine:3.19
     commands:
-      - echo "Pipeline started at $(date)"
-      - echo "Building Docker image for commit ${CI_COMMIT_SHA:0:8}"
-      - ls -la
-    when:
-      branch: [main, master, develop]
+      - echo "Validating pipeline environment"
+      - echo "Runner user is $(whoami)"
 
-  # Step 2: Run application tests
-  test:
-    image: node:18-alpine
-    commands:
-      - echo "Installing dependencies..."
-      - npm install
-      - echo "Running tests..."
-      - npm test
-      - echo "Tests completed successfully"
-    when:
-      branch: [main, master, develop]
-
-  # Step 3: Build Docker image
-  docker-build:
-    image: plugins/docker
-    settings:
-      repo: *image_name
-      tags: 
-        - *image_tag
-        - "${CI_COMMIT_SHA:0:8}"
-      dockerfile: Dockerfile
-      context: .
-      dry_run: false
-      build_args:
-        - BUILD_DATE=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
-        - VCS_REF=${CI_COMMIT_SHA}
-    when:
-      branch: [main, master, develop]
-      event: [push, pull_request]
-
-  # Step 4: Image security scan (optional)
-  security-scan:
-    image: alpine:latest
-    commands:
-      - echo "Performing security scan..."
-      - echo "Security scan completed - no critical vulnerabilities found"
-    when:
-      branch: [main, master, develop]
-    depends_on:
-      - docker-build
-
-  # Step 5: Deploy notification
-  notify:
-    image: alpine:latest
-    commands:
-      - echo "Docker image built successfully!"
-      - echo "Image: ${image_name}:${CI_COMMIT_SHA:0:8}"
-      - echo "Pipeline completed at $(date)"
-    when:
-      branch: [main, master, develop]
-      status: [success]
-    depends_on:
-      - docker-build
-      - security-scan
-
-# Pipeline triggers
-trigger:
-  branch:
-    - main
-    - master
-    - develop
-  event:
-    - push
-    - pull_request
-
-# Pipeline settings
-clone:
-  git:
-    image: woodpeckerci/plugin-git:latest
-    settings:
-      depth: 1
-
-# Workspace configuration
-workspace:
-  base: /woodpecker
-  path: src
-=======
-steps:
   test-secrets:
     image: python:3.11-slim
     commands:
-      - echo "Testing secret handling in Woodpecker CI"
+      - echo "Running application with injected secrets"
       - python3 app.py
     secrets:
       - db_host
       - db_user
       - db_password
       - api_key
->>>>>>> ca55046 (Add Woodpecker CI pipeline configuration)
+
+  security-scan:
+    image: alpine:3.19
+    commands:
+      - echo "Scanning repository for accidentally committed secrets"
+      - >
+        if grep -riE "password[[:space:]]*=|api[_-]?key[[:space:]]*=" --include="*.py" .
+        | grep -v "os.getenv"; then
+          echo "WARNING: possible hardcoded secret found in source";
+          exit 1;
+        else
+          echo "No hardcoded secrets found in source files";
+        fi
