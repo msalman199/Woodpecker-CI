@@ -1,0 +1,621 @@
+Lab 19: Automating Deployment to Multiple Environments
+Lab Objectives
+By the end of this lab, students will be able to:
+
+Set up and configure multiple simulated deployment environments (development, staging, production) using local Kubernetes clusters
+Create environment-specific Kubernetes manifests and configurations for a containerized application
+Automate deployment workflows across environments using shell scripts
+Perform rollbacks of a deployment and verify revision history
+Monitor and verify the health of deployments across multiple environments
+Prerequisites
+Before starting this lab, students should have:
+
+Basic understanding of Linux command line operations
+Familiarity with containerization concepts (Docker)
+Basic knowledge of Kubernetes concepts (Pods, Deployments, Services)
+Familiarity with YAML configuration files
+This lab uses a bare Linux machine with no pre-installed tools. All required tools are installed during Task 1. No prior tool installation is needed, but you will need sudo access and outbound internet access to download packages.
+
+Lab Environment Setup
+Note: This lab is intended to be run on an isolated, self-owned practice Linux machine (physical, VM, or cloud instance) with at least 4 GB of RAM and 2 CPU cores available, since it runs three local Kubernetes clusters simultaneously. Do not run this lab against any shared or production infrastructure.
+
+Task 1: Environment Setup and Tool Installation
+Subtask 1.1: Install Required Tools
+# Update system packages
+sudo apt update && sudo apt upgrade -y
+
+# Install essential packages
+sudo apt install -y curl wget git vim unzip apt-transport-https ca-certificates gnupg lsb-release jq
+
+# Install Docker Engine
+curl -fsSL https://get.docker.com -o get-docker.sh
+sudo sh get-docker.sh
+
+# Add current user to docker group so docker can be run without sudo
+sudo usermod -aG docker $USER
+newgrp docker
+
+# Install kubectl (latest stable release)
+curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+sudo install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
+rm -f kubectl
+
+# Install kind (Kubernetes in Docker)
+curl -Lo ./kind "https://kind.sigs.k8s.io/dl/v0.23.0/kind-linux-amd64"
+chmod +x ./kind
+sudo mv ./kind /usr/local/bin/kind
+Subtask 1.2: Verify Tool Installation
+Run the checks below. Each one must succeed before moving on. If any which check fails, the corresponding tool did not install correctly or is not on $PATH and must be fixed before continuing.
+
+# Confirm each tool is on PATH
+echo "Checking tool locations..."
+which docker  || echo "ERROR: docker not found on PATH"
+which kubectl || echo "ERROR: kubectl not found on PATH"
+which kind    || echo "ERROR: kind not found on PATH"
+
+# Verify Docker installation and that the daemon is reachable
+docker --version
+docker run --rm hello-world
+
+# Verify kubectl installation
+kubectl version --client
+
+# Verify kind installation
+kind version
+Expected result: each which command prints a file path (for example /usr/local/bin/kubectl), docker run --rm hello-world prints "Hello from Docker!", and kubectl version --client and kind version print version numbers with no errors. If docker commands fail with a permission error, log out and back in (or run newgrp docker again) so your group membership takes effect.
+
+Subtask 1.3: Create Sample Application
+# Create project directory
+mkdir -p ~/multi-env-deployment
+cd ~/multi-env-deployment
+
+# Create a simple Node.js application
+cat > app.js << 'EOF'
+const express = require('express');
+const app = express();
+const port = process.env.PORT || 3000;
+const environment = process.env.NODE_ENV || 'development';
+
+app.get('/', (req, res) => {
+    res.json({
+        message: 'Hello from Multi-Environment Deployment!',
+        environment: environment,
+        version: process.env.APP_VERSION || '1.0.0',
+        timestamp: new Date().toISOString()
+    });
+});
+
+app.get('/health', (req, res) => {
+    res.json({
+        status: 'healthy',
+        environment: environment
+    });
+});
+
+app.listen(port, () => {
+    console.log(`App running on port ${port} in ${environment} environment`);
+});
+EOF
+
+# Create package.json
+cat > package.json << 'EOF'
+{
+  "name": "multi-env-app",
+  "version": "1.0.0",
+  "description": "Sample app for multi-environment deployment",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  }
+}
+EOF
+
+# Create Dockerfile
+cat > Dockerfile << 'EOF'
+FROM node:18-alpine
+
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm install --production
+
+COPY . .
+
+EXPOSE 3000
+
+CMD ["npm", "start"]
+EOF
+Deliverable for Task 1: A working local toolchain (Docker, kubectl, kind) confirmed by the version checks above, and a ~/multi-env-deployment directory containing app.js, package.json, and Dockerfile. You should be able to run docker build -t multi-env-app:test . from that directory and have it complete without errors.
+
+Task 2: Set Up Multiple Kubernetes Environments
+Subtask 2.1: Create the Three Clusters
+Each environment gets its own local Kubernetes cluster, mapped to a distinct host port so all three can run at once.
+
+cd ~/multi-env-deployment
+
+# Development cluster config
+cat > dev-cluster-config.yaml << 'EOF'
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: dev-cluster
+nodes:
+- role: control-plane
+  extraPortMappings:
+  - containerPort: 30001
+    hostPort: 8081
+    protocol: TCP
+EOF
+
+# Staging cluster config
+cat > staging-cluster-config.yaml << 'EOF'
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: staging-cluster
+nodes:
+- role: control-plane
+  extraPortMappings:
+  - containerPort: 30002
+    hostPort: 8082
+    protocol: TCP
+EOF
+
+# Production cluster config
+cat > prod-cluster-config.yaml << 'EOF'
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: prod-cluster
+nodes:
+- role: control-plane
+  extraPortMappings:
+  - containerPort: 30003
+    hostPort: 8083
+    protocol: TCP
+EOF
+
+# Create all three clusters
+kind create cluster --config dev-cluster-config.yaml --name dev-cluster
+kind create cluster --config staging-cluster-config.yaml --name staging-cluster
+kind create cluster --config prod-cluster-config.yaml --name prod-cluster
+
+# List clusters and confirm all three exist
+kind get clusters
+Expected result: kind get clusters prints exactly three lines: dev-cluster, staging-cluster, prod-cluster.
+
+Subtask 2.2: Create Environment-Specific Kubernetes Manifests
+mkdir -p k8s-manifests/{dev,staging,prod}
+
+# Development manifest: 1 replica, NodePort 30001
+cat > k8s-manifests/dev/deployment.yaml << 'EOF'
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: multi-env-app
+  namespace: default
+  labels:
+    app: multi-env-app
+    environment: development
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: multi-env-app
+  template:
+    metadata:
+      labels:
+        app: multi-env-app
+        environment: development
+    spec:
+      containers:
+      - name: app
+        image: multi-env-app:dev
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 3000
+        env:
+        - name: NODE_ENV
+          value: "development"
+        - name: APP_VERSION
+          value: "1.0.0-dev"
+        resources:
+          requests:
+            memory: "64Mi"
+            cpu: "50m"
+          limits:
+            memory: "128Mi"
+            cpu: "100m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: multi-env-app-service
+  labels:
+    app: multi-env-app
+    environment: development
+spec:
+  type: NodePort
+  ports:
+  - port: 3000
+    targetPort: 3000
+    nodePort: 30001
+  selector:
+    app: multi-env-app
+EOF
+
+# Staging manifest: 2 replicas, NodePort 30002, health probes
+cat > k8s-manifests/staging/deployment.yaml << 'EOF'
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: multi-env-app
+  namespace: default
+  labels:
+    app: multi-env-app
+    environment: staging
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: multi-env-app
+  template:
+    metadata:
+      labels:
+        app: multi-env-app
+        environment: staging
+    spec:
+      containers:
+      - name: app
+        image: multi-env-app:staging
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 3000
+        env:
+        - name: NODE_ENV
+          value: "staging"
+        - name: APP_VERSION
+          value: "1.0.0-staging"
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "200m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 3000
+          initialDelaySeconds: 10
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 3000
+          initialDelaySeconds: 5
+          periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: multi-env-app-service
+  labels:
+    app: multi-env-app
+    environment: staging
+spec:
+  type: NodePort
+  ports:
+  - port: 3000
+    targetPort: 3000
+    nodePort: 30002
+  selector:
+    app: multi-env-app
+EOF
+
+# Production manifest: 3 replicas, NodePort 30003, rolling update strategy
+cat > k8s-manifests/prod/deployment.yaml << 'EOF'
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: multi-env-app
+  namespace: default
+  labels:
+    app: multi-env-app
+    environment: production
+spec:
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: multi-env-app
+  template:
+    metadata:
+      labels:
+        app: multi-env-app
+        environment: production
+    spec:
+      containers:
+      - name: app
+        image: multi-env-app:prod
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 3000
+        env:
+        - name: NODE_ENV
+          value: "production"
+        - name: APP_VERSION
+          value: "1.0.0"
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "200m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 3000
+          initialDelaySeconds: 10
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 3000
+          initialDelaySeconds: 5
+          periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: multi-env-app-service
+  labels:
+    app: multi-env-app
+    environment: production
+spec:
+  type: NodePort
+  ports:
+  - port: 3000
+    targetPort: 3000
+    nodePort: 30003
+  selector:
+    app: multi-env-app
+EOF
+Deliverable for Task 2: Three running kind clusters (dev-cluster, staging-cluster, prod-cluster) and a k8s-manifests/ directory with dev/deployment.yaml, staging/deployment.yaml, and prod/deployment.yaml, each defining a Deployment and a NodePort Service scaled appropriately for its environment.
+
+Task 3: Automate Multi-Environment Deployment
+Subtask 3.1: Build and Load Images, Then Deploy
+cd ~/multi-env-deployment
+
+# Build one image per environment (tags differ so each cluster loads its own version)
+docker build -t multi-env-app:dev .
+docker build -t multi-env-app:staging .
+docker build -t multi-env-app:prod .
+
+# Load each image into its matching kind cluster
+kind load docker-image multi-env-app:dev --name dev-cluster
+kind load docker-image multi-env-app:staging --name staging-cluster
+kind load docker-image multi-env-app:prod --name prod-cluster
+
+# Apply manifests to each cluster using its kubeconfig context
+kubectl apply -f k8s-manifests/dev/deployment.yaml --context kind-dev-cluster
+kubectl apply -f k8s-manifests/staging/deployment.yaml --context kind-staging-cluster
+kubectl apply -f k8s-manifests/prod/deployment.yaml --context kind-prod-cluster
+
+# Wait for each deployment to become ready
+kubectl rollout status deployment/multi-env-app --context kind-dev-cluster --timeout=300s
+kubectl rollout status deployment/multi-env-app --context kind-staging-cluster --timeout=300s
+kubectl rollout status deployment/multi-env-app --context kind-prod-cluster --timeout=300s
+Expected result: each kubectl rollout status command ends with deployment "multi-env-app" successfully rolled out.
+
+Subtask 3.2: Create a Reusable Deployment Automation Script
+cat > deploy-all-environments.sh << 'EOF'
+#!/bin/bash
+set -e
+
+ENVIRONMENTS=("dev" "staging" "prod")
+PORTS=(8081 8082 8083)
+CLUSTERS=("dev-cluster" "staging-cluster" "prod-cluster")
+
+echo "Starting multi-environment deployment..."
+
+for i in "${!ENVIRONMENTS[@]}"; do
+    ENV="${ENVIRONMENTS[$i]}"
+    PORT="${PORTS[$i]}"
+    CLUSTER="${CLUSTERS[$i]}"
+    CONTEXT="kind-${CLUSTER}"
+
+    echo "========================================="
+    echo "Deploying to $ENV environment..."
+    echo "========================================="
+
+    docker build -t multi-env-app:$ENV .
+    kind load docker-image multi-env-app:$ENV --name $CLUSTER
+    kubectl apply -f k8s-manifests/$ENV/deployment.yaml --context $CONTEXT
+    kubectl rollout status deployment/multi-env-app --context $CONTEXT --timeout=300s
+
+    echo "Waiting for $ENV service to respond on port $PORT..."
+    READY=false
+    for attempt in $(seq 1 10); do
+        if curl -sf http://localhost:$PORT/health > /dev/null; then
+            echo "$ENV environment is healthy!"
+            READY=true
+            break
+        fi
+        echo "Attempt $attempt: $ENV not ready yet, retrying..."
+        sleep 5
+    done
+
+    if [ "$READY" = false ]; then
+        echo "ERROR: $ENV environment did not become healthy in time"
+        exit 1
+    fi
+
+    echo "$ENV deployment completed!"
+    echo ""
+done
+
+echo "All environments deployed successfully!"
+EOF
+
+chmod +x deploy-all-environments.sh
+
+# Run it
+./deploy-all-environments.sh
+Subtask 3.3: Create an Environment Status Monitoring Script
+cat > monitor-environments.sh << 'EOF'
+#!/bin/bash
+
+ENVIRONMENTS=("dev" "staging" "prod")
+PORTS=(8081 8082 8083)
+CLUSTERS=("dev-cluster" "staging-cluster" "prod-cluster")
+
+echo "Multi-Environment Status Report"
+echo "==============================="
+echo ""
+
+for i in "${!ENVIRONMENTS[@]}"; do
+    ENV="${ENVIRONMENTS[$i]}"
+    PORT="${PORTS[$i]}"
+    CLUSTER="${CLUSTERS[$i]}"
+    CONTEXT="kind-${CLUSTER}"
+
+    echo "Environment: $ENV"
+    echo "Cluster: $CLUSTER"
+    echo "Port: $PORT"
+
+    if kind get clusters | grep -qx "$CLUSTER"; then
+        echo "Cluster status: running"
+    else
+        echo "Cluster status: NOT running"
+        echo ""
+        continue
+    fi
+
+    TOTAL_PODS=$(kubectl get pods --context $CONTEXT -l app=multi-env-app --no-headers 2>/dev/null | wc -l)
+    RUNNING_PODS=$(kubectl get pods --context $CONTEXT -l app=multi-env-app --no-headers 2>/dev/null | grep -c "Running" || true)
+    echo "Pods: $RUNNING_PODS/$TOTAL_PODS running"
+
+    if kubectl get service multi-env-app-service --context $CONTEXT > /dev/null 2>&1; then
+        echo "Service: available"
+    else
+        echo "Service: NOT available"
+    fi
+
+    if curl -sf http://localhost:$PORT/health > /dev/null; then
+        echo "Application health: healthy"
+        curl -s http://localhost:$PORT/ | jq '.'
+    else
+        echo "Application health: NOT responding"
+    fi
+
+    echo ""
+done
+EOF
+
+chmod +x monitor-environments.sh
+
+# Run the monitor
+./monitor-environments.sh
+Deliverable for Task 3: Running ./monitor-environments.sh prints a status block for dev, staging, and prod, each showing "Cluster status: running", the expected pod count running (1 for dev, 2 for staging, 3 for prod), "Service: available", and "Application health: healthy" with a JSON body containing the correct environment and version fields.
+
+Task 4: Rollback Functionality and Verification
+Subtask 4.1: Create the Rollback Script
+This task focuses on the production environment's deployment history, since that is where safe rollback matters most. Kubernetes keeps a revision history for every Deployment, and kubectl rollout undo lets you step back to a previous revision.
+
+cd ~/multi-env-deployment
+
+cat > rollback-deployment.sh << 'EOF'
+#!/bin/bash
+set -e
+
+if [ -z "$1" ]; then
+    echo "Usage: $0 <environment> [revision]"
+    echo "Environments: dev, staging, prod"
+    echo "If [revision] is omitted, rolls back to the immediately previous revision."
+    exit 1
+fi
+
+ENVIRONMENT="$1"
+REVISION="$2"
+CLUSTER="${ENVIRONMENT}-cluster"
+CONTEXT="kind-${CLUSTER}"
+
+echo "Deployment history for $ENVIRONMENT (context: $CONTEXT):"
+kubectl rollout history deployment/multi-env-app --context $CONTEXT
+
+echo ""
+echo "Rolling back deployment in $ENVIRONMENT environment..."
+
+if [ -n "$REVISION" ]; then
+    kubectl rollout undo deployment/multi-env-app --context $CONTEXT --to-revision=$REVISION
+else
+    kubectl rollout undo deployment/multi-env-app --context $CONTEXT
+fi
+
+echo "Waiting for rollback to complete..."
+kubectl rollout status deployment/multi-env-app --context $CONTEXT --timeout=300s
+
+echo "Rollback completed. Current deployment image:"
+kubectl get deployment multi-env-app --context $CONTEXT -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="APP_VERSION")].value}'
+echo ""
+EOF
+
+chmod +x rollback-deployment.sh
+Subtask 4.2: Trigger a New Revision to Roll Back From
+To have something meaningful to roll back, deploy a second version of the application to the dev environment, then confirm two revisions exist.
+
+cd ~/multi-env-deployment
+
+# Update the app to simulate a new version (v2)
+sed -i "s/version: process.env.APP_VERSION || '1.0.0'/version: process.env.APP_VERSION || '2.0.0'/" app.js
+
+# Update the manifest's APP_VERSION so this is tracked as a new revision
+sed -i 's/value: "1.0.0-dev"/value: "2.0.0-dev"/' k8s-manifests/dev/deployment.yaml
+
+# Build and load the new image
+docker build -t multi-env-app:dev .
+kind load docker-image multi-env-app:dev --name dev-cluster
+
+# Apply the updated manifest; this creates revision 2
+kubectl apply -f k8s-manifests/dev/deployment.yaml --context kind-dev-cluster
+kubectl rollout status deployment/multi-env-app --context kind-dev-cluster --timeout=300s
+
+# Confirm there are now at least two revisions
+kubectl rollout history deployment/multi-env-app --context kind-dev-cluster
+Expected result: kubectl rollout history lists at least two entries under the REVISION column (for example 1 and 2). Revision numbers increase each time the Pod template (image, env vars, or similar) changes; applying a manifest with no template changes does not create a new revision.
+
+Subtask 4.3: Test the Rollback and Verify the Previous Version Is Running
+cd ~/multi-env-deployment
+
+# Confirm the app is currently running version 2.0.0-dev
+curl -s http://localhost:8081/ | jq '.'
+
+# Roll back dev to the previous revision
+./rollback-deployment.sh dev
+
+# Confirm the app is now back to version 1.0.0-dev
+curl -s http://localhost:8081/ | jq '.'
+
+# Confirm the rollback is recorded in history (a new revision is created for the rollback itself)
+kubectl rollout history deployment/multi-env-app --context kind-dev-cluster
+Expected result: the first curl shows "version": "2.0.0-dev". After running ./rollback-deployment.sh dev, the second curl shows "version": "1.0.0-dev", confirming the rollback restored the earlier working version. The final kubectl rollout history shows a new revision number, since Kubernetes records a rollback as a new entry in the history rather than deleting anything.
+
+You can also target a specific revision instead of just "the previous one": run kubectl rollout history deployment/multi-env-app --context kind-dev-cluster --revision=1 to see the details of a specific revision, then roll back to it explicitly with ./rollback-deployment.sh dev 1.
+
+Deliverable for Task 4: A working rollback-deployment.sh script, evidence (via kubectl rollout history) that the dev deployment has at least two revisions, and curl output showing the application version reverting from 2.0.0-dev back to 1.0.0-dev after running the rollback script.
+
+Expected Outcomes
+Three independent Kubernetes clusters (dev, staging, prod), each running an environment-appropriate replica count of the sample application, reachable on ports 8081, 8082, and 8083
+Reusable deploy-all-environments.sh and monitor-environments.sh scripts that build, load, deploy, and health-check the application across all three environments in one run
+A verified rollback workflow: a new revision was deployed, its version was confirmed via HTTP, a rollback was performed with rollback-deployment.sh, and the previous version was confirmed running again
+Troubleshooting
+docker run --rm hello-world fails with a permission denied error: your shell session has not picked up the new docker group membership yet. Log out and back in, or open a fresh terminal, and re-run groups to confirm docker is listed.
+curl to localhost:808x returns "Connection refused" even though pods show Running: the NodePort mapping only works if the kind cluster config's extraPortMappings was applied before pods started; check kubectl get pods --context kind-<cluster> -o wide for pod readiness and confirm the Service's nodePort matches the cluster config's containerPort.
+Conclusion
+In this lab, you built a complete, self-contained multi-environment deployment workflow using kind, kubectl, and Docker: three isolated Kubernetes clusters representing development, staging, and production, each with its own scaled deployment manifest, health checks, and NodePort service. You automated the build-load-deploy-verify cycle with reusable shell scripts, then exercised Kubernetes' revision history by deploying a new application version and using kubectl rollout undo to roll it back, confirming the change with direct HTTP checks against the running service. These are the same underlying mechanics used in production CI/CD pipelines, so the scripts and rollback techniques practiced here transfer directly to real-world tools like Jenkins, GitLab CI, or GitHub Actions once you are ready to wire them into an external orchestrator. From here, a natural next step is layering in approval gates before production deploys, or extending the blue-green deployment pattern for zero-downtime releases.
