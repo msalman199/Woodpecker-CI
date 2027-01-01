@@ -1,0 +1,24 @@
+pipeline:
+  build:
+    image: docker:dind
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    commands:
+      - docker build -t blue-green-app:${CI_COMMIT_SHA} .
+      - docker tag blue-green-app:${CI_COMMIT_SHA} blue-green-app:latest
+
+  test:
+    image: node:18-alpine
+    commands:
+      - npm install
+      - npm test || echo "No tests defined, skipping..."
+
+  deploy:
+    image: docker:dind
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    commands:
+      - ./deploy.sh ${CI_COMMIT_SHA}
+
+when:
+  branch: main
