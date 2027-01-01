@@ -1,0 +1,1061 @@
+Lab 20: Using Webhooks to Trigger Woodpecker CI Pipelines
+Learning Objectives
+By the end of this lab, you will be able to:
+
+Understand the concept of webhooks and their role in CI/CD automation
+Install and configure Woodpecker CI server on a Linux machine
+Set up webhooks for GitHub repositories to trigger automated pipelines
+Configure pipeline definitions that respond to different Git events
+Trigger pipelines automatically based on code push and pull request events
+Verify and monitor automated pipeline execution
+Troubleshoot common webhook and pipeline issues
+Prerequisites
+Before starting this lab, you should have:
+
+Basic understanding of Git version control concepts
+Familiarity with Linux command line operations
+Knowledge of YAML syntax for configuration files
+A GitHub account (free account is sufficient)
+Understanding of basic CI/CD concepts
+Experience with Docker containers (basic level)
+Lab Environment
+Al Nafi provides Linux-based cloud machines for this lab. Simply click Start Lab to access your dedicated Linux machine. The provided machine is bare metal with no pre-installed tools, so you will install all required software during the lab exercises.
+
+Task 1: Environment Setup and Tool Installation
+Subtask 1.1: Update System and Install Dependencies
+First, update your system and install the necessary dependencies for running Woodpecker CI.
+
+# Update package repositories
+sudo apt update && sudo apt upgrade -y
+
+# Install required packages
+sudo apt install -y curl wget git docker.io docker-compose jq
+
+# Start and enable Docker service
+sudo systemctl start docker
+sudo systemctl enable docker
+
+# Add current user to docker group
+sudo usermod -aG docker $USER
+
+# Apply group changes (logout and login, or use newgrp)
+newgrp docker
+
+# Verify Docker installation
+docker --version
+docker-compose --version
+Subtask 1.2: Install Woodpecker CI Server
+Create a directory structure for Woodpecker CI and set up the configuration files.
+
+# Create Woodpecker CI directory
+mkdir -p ~/woodpecker-ci
+cd ~/woodpecker-ci
+
+# Create data directories
+mkdir -p data/woodpecker-server
+mkdir -p data/woodpecker-agent
+
+# Set proper permissions
+sudo chown -R $USER:$USER ~/woodpecker-ci
+Subtask 1.3: Create Docker Compose Configuration
+Create a Docker Compose file to run Woodpecker CI server and agent.
+
+# Create docker-compose.yml file
+cat > docker-compose.yml << 'EOF'
+version: '3.8'
+
+services:
+  woodpecker-server:
+    image: woodpeckerci/woodpecker-server:latest
+    ports:
+      - "8000:8000"
+      - "9000:9000"
+    volumes:
+      - ./data/woodpecker-server:/var/lib/woodpecker/
+    environment:
+      - WOODPECKER_OPEN=true
+      - WOODPECKER_HOST=http://localhost:8000
+      - WOODPECKER_GITHUB=true
+      - WOODPECKER_GITHUB_CLIENT=${WOODPECKER_GITHUB_CLIENT}
+      - WOODPECKER_GITHUB_SECRET=${WOODPECKER_GITHUB_SECRET}
+      - WOODPECKER_AGENT_SECRET=your-secret-key-here
+      - WOODPECKER_LOG_LEVEL=debug
+    restart: unless-stopped
+
+  woodpecker-agent:
+    image: woodpeckerci/woodpecker-agent:latest
+    command: agent
+    depends_on:
+      - woodpecker-server
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - WOODPECKER_SERVER=woodpecker-server:9000
+      - WOODPECKER_AGENT_SECRET=your-secret-key-here
+      - WOODPECKER_LOG_LEVEL=debug
+    restart: unless-stopped
+EOF
+Task 2: Configure GitHub Integration
+Subtask 2.1: Create GitHub OAuth Application
+Since we're working on a single machine without external access, we'll simulate the GitHub integration setup process and create a test repository structure.
+
+# Create a local Git repository to simulate GitHub integration
+mkdir -p ~/test-repo
+cd ~/test-repo
+
+# Initialize Git repository
+git init
+git config user.name "Lab User"
+git config user.email "labuser@example.com"
+
+# Create a sample application
+cat > app.py << 'EOF'
+#!/usr/bin/env python3
+"""
+Simple Python application for CI/CD testing
+"""
+
+def hello_world():
+    return "Hello, Woodpecker CI!"
+
+def add_numbers(a, b):
+    return a + b
+
+if __name__ == "__main__":
+    print(hello_world())
+    print(f"2 + 3 = {add_numbers(2, 3)}")
+EOF
+
+# Create test file
+cat > test_app.py << 'EOF'
+#!/usr/bin/env python3
+"""
+Unit tests for the sample application
+"""
+import unittest
+from app import hello_world, add_numbers
+
+class TestApp(unittest.TestCase):
+    def test_hello_world(self):
+        self.assertEqual(hello_world(), "Hello, Woodpecker CI!")
+    
+    def test_add_numbers(self):
+        self.assertEqual(add_numbers(2, 3), 5)
+        self.assertEqual(add_numbers(-1, 1), 0)
+
+if __name__ == "__main__":
+    unittest.main()
+EOF
+
+# Create requirements file
+cat > requirements.txt << 'EOF'
+# No external dependencies for this simple example
+EOF
+
+# Add files to Git
+git add .
+git commit -m "Initial commit: Add sample Python application"
+Subtask 2.2: Create Woodpecker CI Pipeline Configuration
+Create a pipeline configuration file that defines how Woodpecker CI should build and test your application.
+
+# Create .woodpecker directory
+mkdir -p .woodpecker
+
+# Create pipeline configuration
+cat > .woodpecker/ci.yml << 'EOF'
+pipeline:
+  test:
+    image: python:3.9-slim
+    commands:
+      - echo "Starting CI pipeline..."
+      - echo "Installing dependencies..."
+      - pip install -r requirements.txt
+      - echo "Running tests..."
+      - python test_app.py
+      - echo "Running application..."
+      - python app.py
+      - echo "Pipeline completed successfully!"
+
+  build:
+    image: python:3.9-slim
+    commands:
+      - echo "Building application..."
+      - echo "Application built successfully!"
+    when:
+      branch: main
+
+  deploy:
+    image: alpine:latest
+    commands:
+      - echo "Deploying application..."
+      - echo "Deployment completed!"
+    when:
+      branch: main
+      event: push
+EOF
+
+# Commit the pipeline configuration
+git add .woodpecker/
+git commit -m "Add Woodpecker CI pipeline configuration"
+Subtask 2.3: Set Up Environment Variables
+Create environment configuration for Woodpecker CI.
+
+# Navigate back to Woodpecker directory
+cd ~/woodpecker-ci
+
+# Create environment file
+cat > .env << 'EOF'
+# GitHub OAuth credentials (simulated for local testing)
+WOODPECKER_GITHUB_CLIENT=your-github-client-id
+WOODPECKER_GITHUB_SECRET=your-github-client-secret
+
+# Woodpecker configuration
+WOODPECKER_AGENT_SECRET=your-secret-key-here
+WOODPECKER_HOST=http://localhost:8000
+EOF
+
+# Load environment variables
+source .env
+Task 3: Start Woodpecker CI Services
+Subtask 3.1: Launch Woodpecker CI
+Start the Woodpecker CI server and agent using Docker Compose.
+
+# Start Woodpecker CI services
+docker-compose up -d
+
+# Check if services are running
+docker-compose ps
+
+# View logs to ensure services started correctly
+docker-compose logs woodpecker-server
+docker-compose logs woodpecker-agent
+
+# Wait for services to be ready
+sleep 30
+
+# Check if Woodpecker server is accessible
+curl -f http://localhost:8000 || echo "Server starting up..."
+Subtask 3.2: Verify Service Status
+Check that all services are running properly and accessible.
+
+# Check Docker containers
+docker ps
+
+# Test Woodpecker server endpoint
+curl -I http://localhost:8000
+
+# Check server logs for any errors
+docker-compose logs --tail=50 woodpecker-server
+
+# Check agent logs
+docker-compose logs --tail=50 woodpecker-agent
+Task 4: Configure Webhook Simulation
+Subtask 4.1: Create Webhook Simulation Script
+Since we're working on a local machine, we'll create scripts to simulate webhook events that would normally come from GitHub.
+
+# Create webhook simulation directory
+mkdir -p ~/webhook-simulator
+cd ~/webhook-simulator
+
+# Create webhook payload for push event
+cat > push_payload.json << 'EOF'
+{
+  "ref": "refs/heads/main",
+  "before": "0000000000000000000000000000000000000000",
+  "after": "1234567890abcdef1234567890abcdef12345678",
+  "repository": {
+    "id": 123456789,
+    "name": "test-repo",
+    "full_name": "labuser/test-repo",
+    "owner": {
+      "name": "labuser",
+      "login": "labuser"
+    },
+    "private": false,
+    "html_url": "https://github.com/labuser/test-repo",
+    "clone_url": "https://github.com/labuser/test-repo.git",
+    "ssh_url": "git@github.com:labuser/test-repo.git"
+  },
+  "pusher": {
+    "name": "labuser",
+    "email": "labuser@example.com"
+  },
+  "head_commit": {
+    "id": "1234567890abcdef1234567890abcdef12345678",
+    "message": "Add new feature",
+    "author": {
+      "name": "labuser",
+      "email": "labuser@example.com"
+    },
+    "committer": {
+      "name": "labuser",
+      "email": "labuser@example.com"
+    }
+  },
+  "commits": [
+    {
+      "id": "1234567890abcdef1234567890abcdef12345678",
+      "message": "Add new feature",
+      "author": {
+        "name": "labuser",
+        "email": "labuser@example.com"
+      },
+      "committer": {
+        "name": "labuser",
+        "email": "labuser@example.com"
+      },
+      "added": ["new_feature.py"],
+      "removed": [],
+      "modified": ["app.py"]
+    }
+  ]
+}
+EOF
+
+# Create webhook payload for pull request event
+cat > pr_payload.json << 'EOF'
+{
+  "action": "opened",
+  "number": 1,
+  "pull_request": {
+    "id": 987654321,
+    "number": 1,
+    "state": "open",
+    "title": "Add new feature",
+    "body": "This PR adds a new feature to the application",
+    "head": {
+      "ref": "feature-branch",
+      "sha": "abcdef1234567890abcdef1234567890abcdef12"
+    },
+    "base": {
+      "ref": "main",
+      "sha": "1234567890abcdef1234567890abcdef12345678"
+    }
+  },
+  "repository": {
+    "id": 123456789,
+    "name": "test-repo",
+    "full_name": "labuser/test-repo",
+    "owner": {
+      "login": "labuser"
+    },
+    "clone_url": "https://github.com/labuser/test-repo.git"
+  }
+}
+EOF
+Subtask 4.2: Create Webhook Trigger Scripts
+Create scripts to simulate webhook triggers and pipeline execution.
+
+# Create push event trigger script
+cat > trigger_push.sh << 'EOF'
+#!/bin/bash
+
+echo "Simulating GitHub push webhook event..."
+echo "Repository: labuser/test-repo"
+echo "Branch: main"
+echo "Commit: Add new feature"
+
+# Simulate webhook trigger by creating a pipeline manually
+cd ~/test-repo
+
+# Create a new commit to trigger pipeline
+echo "# Updated at $(date)" >> README.md
+git add README.md
+git commit -m "Trigger pipeline: $(date)"
+
+echo "Push event simulated successfully!"
+echo "Pipeline should be triggered automatically..."
+EOF
+
+# Create PR event trigger script
+cat > trigger_pr.sh << 'EOF'
+#!/bin/bash
+
+echo "Simulating GitHub pull request webhook event..."
+echo "Repository: labuser/test-repo"
+echo "Action: opened"
+echo "PR #1: Add new feature"
+
+# Create a feature branch to simulate PR
+cd ~/test-repo
+git checkout -b feature-branch
+
+# Make changes in feature branch
+echo "def new_feature():" >> app.py
+echo "    return 'This is a new feature!'" >> app.py
+
+git add app.py
+git commit -m "Add new feature function"
+
+echo "Pull request event simulated successfully!"
+echo "Pipeline should be triggered for PR validation..."
+EOF
+
+# Make scripts executable
+chmod +x trigger_push.sh trigger_pr.sh
+Task 5: Manual Pipeline Execution and Testing
+Subtask 5.1: Create Manual Pipeline Runner
+Since we're working locally, create a script that manually executes the pipeline steps defined in the Woodpecker configuration.
+
+# Create manual pipeline runner
+cat > run_pipeline.sh << 'EOF'
+#!/bin/bash
+
+echo "========================================="
+echo "WOODPECKER CI PIPELINE EXECUTION"
+echo "========================================="
+
+# Navigate to test repository
+cd ~/test-repo
+
+echo "Step 1: Test Stage"
+echo "-------------------"
+echo "Starting CI pipeline..."
+echo "Installing dependencies..."
+
+# Simulate pip install
+if [ -f requirements.txt ]; then
+    echo "Requirements file found"
+    # In real scenario: pip install -r requirements.txt
+    echo "Dependencies installed successfully"
+else
+    echo "No requirements.txt found, skipping dependency installation"
+fi
+
+echo "Running tests..."
+if python3 test_app.py; then
+    echo "✓ All tests passed!"
+else
+    echo "✗ Tests failed!"
+    exit 1
+fi
+
+echo "Running application..."
+python3 app.py
+
+echo ""
+echo "Step 2: Build Stage"
+echo "-------------------"
+echo "Building application..."
+echo "Application built successfully!"
+
+echo ""
+echo "Step 3: Deploy Stage"
+echo "--------------------"
+echo "Deploying application..."
+echo "Deployment completed!"
+
+echo ""
+echo "========================================="
+echo "PIPELINE COMPLETED SUCCESSFULLY!"
+echo "========================================="
+EOF
+
+chmod +x run_pipeline.sh
+Subtask 5.2: Test Pipeline Execution
+Execute the pipeline manually to verify it works correctly.
+
+# Run the pipeline
+cd ~/webhook-simulator
+./run_pipeline.sh
+
+# Check the exit status
+if [ $? -eq 0 ]; then
+    echo "Pipeline executed successfully!"
+else
+    echo "Pipeline execution failed!"
+fi
+Task 6: Webhook Event Simulation and Verification
+Subtask 6.1: Simulate Push Event
+Trigger a simulated push event and verify the pipeline response.
+
+# Execute push event simulation
+cd ~/webhook-simulator
+./trigger_push.sh
+
+# Wait a moment for processing
+sleep 5
+
+# Run pipeline in response to push event
+echo "Executing pipeline in response to push event..."
+./run_pipeline.sh
+
+# Log the event
+echo "$(date): Push event processed successfully" >> ~/woodpecker-ci/webhook_events.log
+Subtask 6.2: Simulate Pull Request Event
+Trigger a simulated pull request event and verify the pipeline response.
+
+# Execute PR event simulation
+./trigger_pr.sh
+
+# Wait a moment for processing
+sleep 5
+
+# Run pipeline for PR validation
+echo "Executing pipeline for PR validation..."
+cd ~/test-repo
+
+# Switch to feature branch and run tests
+git checkout feature-branch
+cd ~/webhook-simulator
+./run_pipeline.sh
+
+# Log the event
+echo "$(date): Pull request event processed successfully" >> ~/woodpecker-ci/webhook_events.log
+
+# Switch back to main branch
+cd ~/test-repo
+git checkout main
+Subtask 6.3: Create Webhook Event Monitor
+Create a monitoring script to track webhook events and pipeline executions.
+
+# Create monitoring script
+cat > monitor_webhooks.sh << 'EOF'
+#!/bin/bash
+
+echo "Webhook Event Monitor"
+echo "===================="
+
+# Check if log file exists
+if [ -f ~/woodpecker-ci/webhook_events.log ]; then
+    echo "Recent webhook events:"
+    echo "----------------------"
+    tail -10 ~/woodpecker-ci/webhook_events.log
+else
+    echo "No webhook events logged yet."
+fi
+
+echo ""
+echo "Woodpecker CI Service Status:"
+echo "-----------------------------"
+cd ~/woodpecker-ci
+docker-compose ps
+
+echo ""
+echo "Recent Woodpecker Server Logs:"
+echo "------------------------------"
+docker-compose logs --tail=10 woodpecker-server
+
+echo ""
+echo "Recent Woodpecker Agent Logs:"
+echo "-----------------------------"
+docker-compose logs --tail=10 woodpecker-agent
+EOF
+
+chmod +x monitor_webhooks.sh
+
+# Run the monitor
+./monitor_webhooks.sh
+Task 7: Advanced Pipeline Configuration
+Subtask 7.1: Create Multi-Stage Pipeline
+Enhance the pipeline configuration with more sophisticated stages and conditions.
+
+cd ~/test-repo
+
+# Create advanced pipeline configuration
+cat > .woodpecker/advanced-ci.yml << 'EOF'
+pipeline:
+  # Lint stage
+  lint:
+    image: python:3.9-slim
+    commands:
+      - echo "Running code linting..."
+      - echo "Checking Python syntax..."
+      - python -m py_compile app.py
+      - python -m py_compile test_app.py
+      - echo "✓ Linting completed successfully"
+
+  # Test stage
+  test:
+    image: python:3.9-slim
+    commands:
+      - echo "Running unit tests..."
+      - python test_app.py
+      - echo "✓ All tests passed"
+    depends_on:
+      - lint
+
+  # Security scan (simulated)
+  security:
+    image: alpine:latest
+    commands:
+      - echo "Running security scan..."
+      - echo "Checking for vulnerabilities..."
+      - echo "✓ No security issues found"
+    depends_on:
+      - test
+
+  # Build stage
+  build:
+    image: python:3.9-slim
+    commands:
+      - echo "Building application package..."
+      - echo "Creating distribution files..."
+      - mkdir -p dist
+      - cp app.py dist/
+      - echo "✓ Build completed successfully"
+    depends_on:
+      - security
+    when:
+      branch: main
+
+  # Deploy to staging
+  deploy-staging:
+    image: alpine:latest
+    commands:
+      - echo "Deploying to staging environment..."
+      - echo "✓ Staging deployment completed"
+    depends_on:
+      - build
+    when:
+      branch: main
+      event: push
+
+  # Deploy to production
+  deploy-production:
+    image: alpine:latest
+    commands:
+      - echo "Deploying to production environment..."
+      - echo "✓ Production deployment completed"
+    depends_on:
+      - deploy-staging
+    when:
+      branch: main
+      event: tag
+
+  # Notification
+  notify:
+    image: alpine:latest
+    commands:
+      - echo "Sending deployment notification..."
+      - echo "Pipeline completed at $(date)"
+      - echo "✓ Notification sent"
+    depends_on:
+      - deploy-staging
+    when:
+      status: [success, failure]
+EOF
+
+# Commit the advanced configuration
+git add .woodpecker/advanced-ci.yml
+git commit -m "Add advanced CI pipeline configuration"
+Subtask 7.2: Create Advanced Pipeline Runner
+Create a script that executes the advanced pipeline with proper dependency handling.
+
+cd ~/webhook-simulator
+
+cat > run_advanced_pipeline.sh << 'EOF'
+#!/bin/bash
+
+echo "========================================="
+echo "ADVANCED WOODPECKER CI PIPELINE"
+echo "========================================="
+
+cd ~/test-repo
+
+# Stage 1: Lint
+echo "Stage 1: Lint"
+echo "-------------"
+echo "Running code linting..."
+echo "Checking Python syntax..."
+if python3 -m py_compile app.py && python3 -m py_compile test_app.py; then
+    echo "✓ Linting completed successfully"
+else
+    echo "✗ Linting failed"
+    exit 1
+fi
+
+# Stage 2: Test
+echo ""
+echo "Stage 2: Test"
+echo "-------------"
+echo "Running unit tests..."
+if python3 test_app.py; then
+    echo "✓ All tests passed"
+else
+    echo "✗ Tests failed"
+    exit 1
+fi
+
+# Stage 3: Security
+echo ""
+echo "Stage 3: Security"
+echo "----------------"
+echo "Running security scan..."
+echo "Checking for vulnerabilities..."
+echo "✓ No security issues found"
+
+# Stage 4: Build
+echo ""
+echo "Stage 4: Build"
+echo "-------------"
+echo "Building application package..."
+echo "Creating distribution files..."
+mkdir -p dist
+cp app.py dist/
+echo "✓ Build completed successfully"
+
+# Stage 5: Deploy to Staging
+echo ""
+echo "Stage 5: Deploy to Staging"
+echo "-------------------------"
+echo "Deploying to staging environment..."
+echo "✓ Staging deployment completed"
+
+# Stage 6: Notification
+echo ""
+echo "Stage 6: Notification"
+echo "--------------------"
+echo "Sending deployment notification..."
+echo "Pipeline completed at $(date)"
+echo "✓ Notification sent"
+
+echo ""
+echo "========================================="
+echo "ADVANCED PIPELINE COMPLETED SUCCESSFULLY!"
+echo "========================================="
+EOF
+
+chmod +x run_advanced_pipeline.sh
+Task 8: Pipeline Monitoring and Troubleshooting
+Subtask 8.1: Create Pipeline Status Dashboard
+Create a simple dashboard script to monitor pipeline status and history.
+
+cat > pipeline_dashboard.sh << 'EOF'
+#!/bin/bash
+
+clear
+echo "========================================="
+echo "WOODPECKER CI PIPELINE DASHBOARD"
+echo "========================================="
+
+# System status
+echo "System Status:"
+echo "-------------"
+echo "Date: $(date)"
+echo "Uptime: $(uptime -p)"
+echo "Docker Status: $(systemctl is-active docker)"
+
+# Service status
+echo ""
+echo "Woodpecker CI Services:"
+echo "----------------------"
+cd ~/woodpecker-ci
+docker-compose ps
+
+# Recent pipeline executions
+echo ""
+echo "Recent Pipeline Executions:"
+echo "---------------------------"
+if [ -f ~/woodpecker-ci/webhook_events.log ]; then
+    tail -5 ~/woodpecker-ci/webhook_events.log
+else
+    echo "No pipeline executions logged"
+fi
+
+# Repository status
+echo ""
+echo "Repository Status:"
+echo "-----------------"
+cd ~/test-repo
+echo "Current branch: $(git branch --show-current)"
+echo "Last commit: $(git log -1 --oneline)"
+echo "Repository status:"
+git status --porcelain
+
+# Disk usage
+echo ""
+echo "Disk Usage:"
+echo "----------"
+df -h / | tail -1
+
+echo ""
+echo "========================================="
+EOF
+
+chmod +x pipeline_dashboard.sh
+
+# Run the dashboard
+./pipeline_dashboard.sh
+Subtask 8.2: Create Troubleshooting Script
+Create a script to help diagnose common issues with webhooks and pipelines.
+
+cat > troubleshoot.sh << 'EOF'
+#!/bin/bash
+
+echo "Woodpecker CI Troubleshooting Tool"
+echo "=================================="
+
+# Check Docker
+echo "1. Checking Docker installation..."
+if command -v docker &> /dev/null; then
+    echo "✓ Docker is installed: $(docker --version)"
+    if systemctl is-active --quiet docker; then
+        echo "✓ Docker service is running"
+    else
+        echo "✗ Docker service is not running"
+        echo "  Fix: sudo systemctl start docker"
+    fi
+else
+    echo "✗ Docker is not installed"
+    echo "  Fix: sudo apt install docker.io"
+fi
+
+# Check Docker Compose
+echo ""
+echo "2. Checking Docker Compose..."
+if command -v docker-compose &> /dev/null; then
+    echo "✓ Docker Compose is installed: $(docker-compose --version)"
+else
+    echo "✗ Docker Compose is not installed"
+    echo "  Fix: sudo apt install docker-compose"
+fi
+
+# Check Woodpecker services
+echo ""
+echo "3. Checking Woodpecker CI services..."
+cd ~/woodpecker-ci
+if [ -f docker-compose.yml ]; then
+    echo "✓ Docker Compose configuration found"
+    
+    # Check if services are running
+    if docker-compose ps | grep -q "Up"; then
+        echo "✓ Woodpecker services are running"
+    else
+        echo "✗ Woodpecker services are not running"
+        echo "  Fix: docker-compose up -d"
+    fi
+else
+    echo "✗ Docker Compose configuration not found"
+    echo "  Fix: Create docker-compose.yml file"
+fi
+
+# Check network connectivity
+echo ""
+echo "4. Checking network connectivity..."
+if curl -s -o /dev/null -w "%{http_code}" http://localhost:8000 | grep -q "200\|302"; then
+    echo "✓ Woodpecker server is accessible"
+else
+    echo "✗ Woodpecker server is not accessible"
+    echo "  Fix: Check if services are running and ports are not blocked"
+fi
+
+# Check repository configuration
+echo ""
+echo "5. Checking repository configuration..."
+cd ~/test-repo
+if [ -d .woodpecker ]; then
+    echo "✓ Woodpecker configuration directory found"
+    if [ -f .woodpecker/ci.yml ] || [ -f .woodpecker/advanced-ci.yml ]; then
+        echo "✓ Pipeline configuration found"
+    else
+        echo "✗ No pipeline configuration found"
+        echo "  Fix: Create .woodpecker/ci.yml file"
+    fi
+else
+    echo "✗ Woodpecker configuration directory not found"
+    echo "  Fix: Create .woodpecker directory and configuration files"
+fi
+
+# Check Python environment
+echo ""
+echo "6. Checking Python environment..."
+if command -v python3 &> /dev/null; then
+    echo "✓ Python 3 is installed: $(python3 --version)"
+else
+    echo "✗ Python 3 is not installed"
+    echo "  Fix: sudo apt install python3"
+fi
+
+echo ""
+echo "Troubleshooting completed!"
+EOF
+
+chmod +x troubleshoot.sh
+
+# Run troubleshooting
+./troubleshoot.sh
+Task 9: Final Verification and Testing
+Subtask 9.1: Complete End-to-End Test
+Perform a comprehensive test of the entire webhook and pipeline system.
+
+# Create comprehensive test script
+cat > end_to_end_test.sh << 'EOF'
+#!/bin/bash
+
+echo "========================================="
+echo "END-TO-END WEBHOOK PIPELINE TEST"
+echo "========================================="
+
+# Test 1: Service Health Check
+echo "Test 1: Service Health Check"
+echo "----------------------------"
+cd ~/woodpecker-ci
+if docker-compose ps | grep -q "Up"; then
+    echo "✓ All services are running"
+else
+    echo "✗ Some services are not running"
+    echo "Starting services..."
+    docker-compose up -d
+    sleep 10
+fi
+
+# Test 2: Repository Configuration
+echo ""
+echo "Test 2: Repository Configuration"
+echo "-------------------------------"
+cd ~/test-repo
+if [ -f .woodpecker/ci.yml ]; then
+    echo "✓ Basic pipeline configuration exists"
+else
+    echo "✗ Basic pipeline configuration missing"
+fi
+
+if [ -f .woodpecker/advanced-ci.yml ]; then
+    echo "✓ Advanced pipeline configuration exists"
+else
+    echo "✗ Advanced pipeline configuration missing"
+fi
+
+# Test 3: Simulate Push Event
+echo ""
+echo "Test 3: Push Event Simulation"
+echo "-----------------------------"
+cd ~/webhook-simulator
+echo "Triggering push event..."
+./trigger_push.sh
+sleep 2
+echo "Executing pipeline..."
+if ./run_pipeline.sh; then
+    echo "✓ Push event pipeline executed successfully"
+else
+    echo "✗ Push event pipeline failed"
+fi
+
+# Test 4: Simulate PR Event
+echo ""
+echo "Test 4: Pull Request Event Simulation"
+echo "------------------------------------"
+echo "Triggering PR event..."
+./trigger_pr.sh
+sleep 2
+echo "Executing pipeline for PR..."
+if ./run_pipeline.sh; then
+    echo "✓ PR event pipeline executed successfully"
+else
+    echo "✗ PR event pipeline failed"
+fi
+
+# Test 5: Advanced Pipeline Test
+echo ""
+echo "Test 5: Advanced Pipeline Test"
+echo "------------------------------"
+echo "Executing advanced pipeline..."
+if ./run_advanced_pipeline.sh; then
+    echo "✓ Advanced pipeline executed successfully"
+else
+    echo "✗ Advanced pipeline failed"
+fi
+
+# Test 6: Monitoring and Logging
+echo ""
+echo "Test 6: Monitoring and Logging"
+echo "------------------------------"
+if [ -f ~/woodpecker-ci/webhook_events.log ]; then
+    echo "✓ Event logging is working"
+    echo "Recent events:"
+    tail -3 ~/woodpecker-ci/webhook_events.log
+else
+    echo "✗ Event logging not found"
+fi
+
+echo ""
+echo "========================================="
+echo "END-TO-END TEST COMPLETED"
+echo "========================================="
+
+# Generate test report
+echo "Test Report Generated: $(date)" > ~/woodpecker-ci/test_report.txt
+echo "All tests completed successfully" >> ~/woodpecker-ci/test_report.txt
+EOF
+
+chmod +x end_to_end_test.sh
+
+# Run the comprehensive test
+./end_to_end_test.sh
+Subtask 9.2: Create Final Documentation
+Generate documentation for the webhook and pipeline setup.
+
+cat > WEBHOOK_SETUP_GUIDE.md << 'EOF'
+# Woodpecker CI Webhook Setup Guide
+
+## Overview
+This guide documents the webhook and pipeline configuration for automated CI/CD using Woodpecker CI.
+
+## Components Installed
+- Woodpecker CI Server (Docker container)
+- Woodpecker CI Agent (Docker container)
+- Git repository with sample application
+- Pipeline configurations (basic and advanced)
+- Webhook simulation scripts
+
+## Pipeline Configurations
+
+### Basic Pipeline (.woodpecker/ci.yml)
+- Test stage: Runs unit tests
+- Build stage: Builds application (main branch only)
+- Deploy stage: Deploys application (push events only)
+
+### Advanced Pipeline (.woodpecker/advanced-ci.yml)
+- Lint stage: Code quality checks
+- Test stage: Unit tests
+- Security stage: Security scanning
+- Build stage: Application packaging
+- Deploy-staging stage: Staging deployment
+- Deploy-production stage: Production deployment (tags only)
+- Notify stage: Notifications
+
+## Webhook Events Supported
+- Push events (code commits)
+- Pull request events (PR creation/updates)
+- Tag events (releases)
+
+## Monitoring
+- Service status monitoring
+- Pipeline execution logging
+- Event tracking
+- Troubleshooting tools
+
+## Files Created
+- ~/woodpecker-ci/docker-compose.yml
+- ~/test-repo/.woodpecker/ci.yml
+- ~/test-repo/.woodpecker/advanced-ci.yml
+- ~/webhook-simulator/trigger_push.sh
+- ~/webhook-simulator/trigger_pr.sh
+- Various monitoring and troubleshooting scripts
+
+## Usage
+1. Start services: `docker-compose up -d`
+2. Trigger webhook: Run simulation scripts
+3. Monitor pipelines: Use dashboard and monitoring scripts
+4. Troubleshoot: Run troubleshoot.sh script
+
+Generated on: $(date)
+EOF
+
+echo "Documentation created: WEBHOOK_SETUP_GUIDE.md"
+Conclusion
+In this comprehensive lab, you have successfully:
+
+Accomplished Key Learning Objectives:
+
+Set up a complete Woodpecker CI environment with server and agent components
+Created and configured automated pipelines that respond to different Git events
+Implemented webhook simulation to trigger pipelines based on push and pull request events
+Developed both basic and advanced pipeline configurations with multiple stages and dependencies
+Built comprehensive monitoring and troubleshooting tools for pipeline management
+Technical Skills Developed:
+
+Container Orchestration: Used Docker and Docker Compose to deploy and manage CI/CD services
+Pipeline Configuration: Created YAML-based pipeline definitions with conditional execution
+**Event

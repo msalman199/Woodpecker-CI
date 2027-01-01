@@ -1,0 +1,51 @@
+{
+  "ref": "refs/heads/main",
+  "before": "0000000000000000000000000000000000000000",
+  "after": "1234567890abcdef1234567890abcdef12345678",
+  "repository": {
+    "id": 123456789,
+    "name": "test-repo",
+    "full_name": "labuser/test-repo",
+    "owner": {
+      "name": "labuser",
+      "login": "labuser"
+    },
+    "private": false,
+    "html_url": "https://github.com/labuser/test-repo",
+    "clone_url": "https://github.com/labuser/test-repo.git",
+    "ssh_url": "git@github.com:labuser/test-repo.git"
+  },
+  "pusher": {
+    "name": "labuser",
+    "email": "labuser@example.com"
+  },
+  "head_commit": {
+    "id": "1234567890abcdef1234567890abcdef12345678",
+    "message": "Add new feature",
+    "author": {
+      "name": "labuser",
+      "email": "labuser@example.com"
+    },
+    "committer": {
+      "name": "labuser",
+      "email": "labuser@example.com"
+    }
+  },
+  "commits": [
+    {
+      "id": "1234567890abcdef1234567890abcdef12345678",
+      "message": "Add new feature",
+      "author": {
+        "name": "labuser",
+        "email": "labuser@example.com"
+      },
+      "committer": {
+        "name": "labuser",
+        "email": "labuser@example.com"
+      },
+      "added": ["new_feature.py"],
+      "removed": [],
+      "modified": ["app.py"]
+    }
+  ]
+}
