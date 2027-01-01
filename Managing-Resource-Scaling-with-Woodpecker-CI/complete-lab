@@ -1,0 +1,709 @@
+Lab 17: Managing Resource Scaling with Woodpecker CI
+Objectives
+By the end of this lab, students will be able to:
+
+Understand the fundamentals of resource scaling in CI/CD pipelines
+Configure Woodpecker CI with automatic resource scaling capabilities
+Implement resource scaling strategies based on system load and resource requirements
+Test and validate resource scaling during job execution using load-testing and monitoring scripts
+Monitor and optimize pipeline performance through dynamic resource allocation
+Prerequisites
+Before starting this lab, students should have:
+
+Basic understanding of Linux command line operations
+Familiarity with CI/CD concepts and pipeline workflows
+Knowledge of Docker containerization fundamentals
+Understanding of YAML configuration files
+Basic networking concepts (ports, services)
+Experience with Git version control system
+Required tools are installed during the lab, but for reference the exact install commands used are:
+
+sudo apt update && sudo apt upgrade -y
+sudo apt install -y curl wget git vim nano htop bc jq
+
+curl -fsSL https://get.docker.com -o get-docker.sh
+sudo sh get-docker.sh
+sudo usermod -aG docker $USER
+
+sudo curl -L "https://github.com/docker/compose/releases/latest/download/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
+sudo chmod +x /usr/local/bin/docker-compose
+Note: Al Nafi provides Linux-based cloud machines for this lab. Simply click Start Lab to access your dedicated Linux machine. The provided machine is bare metal with no pre-installed tools, so you will install all required tools during the lab exercises.
+
+Task 1: Setting Up Woodpecker CI Infrastructure
+Subtask 1.1: Install Required Dependencies
+# Update system packages
+sudo apt update && sudo apt upgrade -y
+
+# Install required packages
+sudo apt install -y curl wget git vim nano htop bc jq
+
+# Install Docker
+curl -fsSL https://get.docker.com -o get-docker.sh
+sudo sh get-docker.sh
+
+# Add current user to docker group
+sudo usermod -aG docker $USER
+newgrp docker
+
+# Install Docker Compose
+sudo curl -L "https://github.com/docker/compose/releases/latest/download/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
+sudo chmod +x /usr/local/bin/docker-compose
+
+# Verify installations
+docker --version
+docker-compose --version
+Subtask 1.2: Create Project Directory Structure
+mkdir -p ~/woodpecker-scaling-lab
+cd ~/woodpecker-scaling-lab
+
+mkdir -p config pipelines monitoring scripts test-apps
+
+touch docker-compose.yml
+touch config/woodpecker-server.env
+touch config/woodpecker-agent.env
+Subtask 1.3: Configure Woodpecker CI Server and Agents
+cat > docker-compose.yml << 'EOF'
+version: '3.8'
+
+services:
+  woodpecker-server:
+    image: woodpeckerci/woodpecker-server:latest
+    container_name: woodpecker-server
+    ports:
+      - "8000:8000"
+      - "9000:9000"
+    volumes:
+      - woodpecker-server-data:/var/lib/woodpecker/
+    environment:
+      - WOODPECKER_OPEN=true
+      - WOODPECKER_HOST=http://localhost:8000
+      - WOODPECKER_GITHUB=false
+      - WOODPECKER_GITEA=false
+      - WOODPECKER_GITLAB=false
+      - WOODPECKER_BITBUCKET=false
+      - WOODPECKER_AGENT_SECRET=supersecretkey123
+      - WOODPECKER_DATABASE_DRIVER=sqlite3
+      - WOODPECKER_DATABASE_DATASOURCE=/var/lib/woodpecker/woodpecker.sqlite
+    restart: unless-stopped
+    networks:
+      - woodpecker-network
+
+  woodpecker-agent-1:
+    image: woodpeckerci/woodpecker-agent:latest
+    container_name: woodpecker-agent-1
+    depends_on:
+      - woodpecker-server
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - WOODPECKER_SERVER=woodpecker-server:9000
+      - WOODPECKER_AGENT_SECRET=supersecretkey123
+      - WOODPECKER_MAX_WORKFLOWS=4
+      - WOODPECKER_HOSTNAME=agent-1
+    restart: unless-stopped
+    networks:
+      - woodpecker-network
+
+  woodpecker-agent-2:
+    image: woodpeckerci/woodpecker-agent:latest
+    container_name: woodpecker-agent-2
+    depends_on:
+      - woodpecker-server
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - WOODPECKER_SERVER=woodpecker-server:9000
+      - WOODPECKER_AGENT_SECRET=supersecretkey123
+      - WOODPECKER_MAX_WORKFLOWS=4
+      - WOODPECKER_HOSTNAME=agent-2
+    restart: unless-stopped
+    networks:
+      - woodpecker-network
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.enable-lifecycle'
+    restart: unless-stopped
+    networks:
+      - woodpecker-network
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin123
+    restart: unless-stopped
+    networks:
+      - woodpecker-network
+
+volumes:
+  woodpecker-server-data:
+  prometheus-data:
+  grafana-data:
+
+networks:
+  woodpecker-network:
+    driver: bridge
+EOF
+Subtask 1.4: Configure Monitoring and Start Infrastructure
+cat > monitoring/prometheus.yml << 'EOF'
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  - job_name: 'woodpecker-server'
+    static_configs:
+      - targets: ['woodpecker-server:8000']
+    metrics_path: '/metrics'
+EOF
+
+# Start all services
+docker-compose up -d
+
+# Verify all containers are running
+docker-compose ps
+
+# Wait for services to be ready
+sleep 30
+
+# Test server accessibility
+curl -f http://localhost:8000/healthz || echo "Server not ready yet, waiting..."
+Deliverable for Task 1: Run docker-compose ps. You should see woodpecker-server, woodpecker-agent-1, woodpecker-agent-2, prometheus, and grafana all listed with state Up. The curl -f http://localhost:8000/healthz command should return without error once the server has finished starting.
+
+Task 2: Implementing Resource Scaling Strategies
+Subtask 2.1: Create Dynamic Agent Scaling Script
+cat > scripts/scale-agents.sh << 'EOF'
+#!/bin/bash
+
+# Dynamic Agent Scaling Script for Woodpecker CI
+# Monitors a simulated queue length and scales agents accordingly
+
+MIN_AGENTS=2
+MAX_AGENTS=6
+SCALE_UP_THRESHOLD=5
+SCALE_DOWN_THRESHOLD=1
+CHECK_INTERVAL=30
+
+get_queue_length() {
+    # Simulated queue length (in production this would query the Woodpecker API)
+    echo $((RANDOM % 11))
+}
+
+get_current_agent_count() {
+    docker ps --format '{{.Names}}' | grep -c woodpecker-agent
+}
+
+scale_up() {
+    local current_count=$1
+    local new_count=$((current_count + 1))
+
+    if [ "$new_count" -le "$MAX_AGENTS" ]; then
+        echo "$(date): Scaling up to $new_count agents"
+
+        cat >> docker-compose.yml << EOL
+
+  woodpecker-agent-$new_count:
+    image: woodpeckerci/woodpecker-agent:latest
+    container_name: woodpecker-agent-$new_count
+    depends_on:
+      - woodpecker-server
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - WOODPECKER_SERVER=woodpecker-server:9000
+      - WOODPECKER_AGENT_SECRET=supersecretkey123
+      - WOODPECKER_MAX_WORKFLOWS=4
+      - WOODPECKER_HOSTNAME=agent-$new_count
+    restart: unless-stopped
+    networks:
+      - woodpecker-network
+EOL
+
+        docker-compose up -d woodpecker-agent-$new_count
+        echo "$(date): Agent $new_count started successfully"
+    else
+        echo "$(date): Maximum agent limit ($MAX_AGENTS) reached"
+    fi
+}
+
+scale_down() {
+    local current_count=$1
+
+    if [ "$current_count" -gt "$MIN_AGENTS" ]; then
+        echo "$(date): Scaling down from $current_count agents"
+        docker-compose stop woodpecker-agent-$current_count
+        docker-compose rm -f woodpecker-agent-$current_count
+        echo "$(date): Agent $current_count stopped and removed"
+    else
+        echo "$(date): Minimum agent limit ($MIN_AGENTS) reached"
+    fi
+}
+
+monitor_and_scale() {
+    local iterations=${1:-5}
+    for ((i=1; i<=iterations; i++)); do
+        queue_length=$(get_queue_length)
+        current_agents=$(get_current_agent_count)
+
+        echo "$(date): Queue length: $queue_length, Current agents: $current_agents"
+
+        if [ "$queue_length" -gt "$SCALE_UP_THRESHOLD" ] && [ "$current_agents" -lt "$MAX_AGENTS" ]; then
+            scale_up "$current_agents"
+        elif [ "$queue_length" -lt "$SCALE_DOWN_THRESHOLD" ] && [ "$current_agents" -gt "$MIN_AGENTS" ]; then
+            scale_down "$current_agents"
+        else
+            echo "$(date): No scaling action needed"
+        fi
+
+        sleep "$CHECK_INTERVAL"
+    done
+}
+
+case "$1" in
+    start)
+        echo "Starting agent scaling monitor for ${2:-5} cycles..."
+        monitor_and_scale "${2:-5}"
+        ;;
+    status)
+        echo "Current agent count: $(get_current_agent_count)"
+        echo "Current queue length: $(get_queue_length)"
+        ;;
+    scale-up)
+        current_agents=$(get_current_agent_count)
+        scale_up "$current_agents"
+        ;;
+    scale-down)
+        current_agents=$(get_current_agent_count)
+        scale_down "$current_agents"
+        ;;
+    *)
+        echo "Usage: $0 {start [cycles]|status|scale-up|scale-down}"
+        exit 1
+        ;;
+esac
+EOF
+
+chmod +x scripts/scale-agents.sh
+
+# Test the status command
+./scripts/scale-agents.sh status
+
+# Force a scale-up and verify a new agent container appears
+./scripts/scale-agents.sh scale-up
+docker ps --format '{{.Names}}' | grep woodpecker-agent
+Deliverable for Subtask 2.1: After running scale-up, docker ps must show a new container named woodpecker-agent-3. Running ./scripts/scale-agents.sh status should print the current agent count (3) and a randomly generated queue length between 0 and 10.
+
+Subtask 2.2: Create a Resource-Aware Test Application
+mkdir -p test-apps/scaling-demo
+cd test-apps/scaling-demo
+
+git init
+git config user.name "Lab User"
+git config user.email "user@lab.local"
+
+cat > app.py << 'EOF'
+#!/usr/bin/env python3
+import time
+import threading
+from datetime import datetime
+
+try:
+    import psutil
+except ImportError:
+    raise SystemExit("psutil is required: pip install psutil")
+
+
+class ResourceIntensiveApp:
+    def __init__(self):
+        self.cpu_usage = []
+        self.memory_usage = []
+
+    def cpu_intensive_task(self, duration=20):
+        print(f"Starting CPU intensive task for {duration} seconds...")
+        start_time = time.time()
+
+        def cpu_worker():
+            end_time = time.time() + duration
+            while time.time() < end_time:
+                sum(i * i for i in range(10000))
+
+        threads = []
+        for _ in range(psutil.cpu_count() or 1):
+            thread = threading.Thread(target=cpu_worker)
+            threads.append(thread)
+            thread.start()
+
+        while time.time() - start_time < duration:
+            cpu_percent = psutil.cpu_percent(interval=1)
+            memory_percent = psutil.virtual_memory().percent
+
+            self.cpu_usage.append(cpu_percent)
+            self.memory_usage.append(memory_percent)
+
+            print(f"CPU: {cpu_percent:.1f}%, Memory: {memory_percent:.1f}%")
+
+        for thread in threads:
+            thread.join()
+
+        print("CPU intensive task completed!")
+
+    def memory_intensive_task(self, size_mb=200):
+        print(f"Starting memory intensive task ({size_mb}MB)...")
+
+        data = []
+        chunk_size = 1024 * 1024
+
+        for i in range(size_mb):
+            chunk = bytearray(chunk_size)
+            data.append(chunk)
+
+            if i % 50 == 0:
+                memory_percent = psutil.virtual_memory().percent
+                print(f"Allocated {i+1}MB, Memory usage: {memory_percent:.1f}%")
+
+        time.sleep(5)
+        del data
+        print("Memory intensive task completed!")
+
+    def generate_report(self):
+        if self.cpu_usage and self.memory_usage:
+            avg_cpu = sum(self.cpu_usage) / len(self.cpu_usage)
+            max_cpu = max(self.cpu_usage)
+            avg_memory = sum(self.memory_usage) / len(self.memory_usage)
+            max_memory = max(self.memory_usage)
+
+            report = f"""Resource Usage Report
+====================
+Average CPU Usage: {avg_cpu:.1f}%
+Maximum CPU Usage: {max_cpu:.1f}%
+Average Memory Usage: {avg_memory:.1f}%
+Maximum Memory Usage: {max_memory:.1f}%
+"""
+            print(report)
+            with open('resource_report.txt', 'w') as f:
+                f.write(report)
+
+
+if __name__ == "__main__":
+    app = ResourceIntensiveApp()
+
+    print(f"Starting resource scaling demo at {datetime.now()}")
+    print(f"System specs: {psutil.cpu_count()} CPU cores, "
+          f"{psutil.virtual_memory().total // (1024**3)}GB RAM")
+
+    app.cpu_intensive_task(duration=15)
+    time.sleep(3)
+    app.memory_intensive_task(size_mb=150)
+    app.generate_report()
+
+    print("Demo completed successfully!")
+EOF
+
+cat > requirements.txt << 'EOF'
+psutil==5.9.0
+EOF
+
+cat > Dockerfile << 'EOF'
+FROM python:3.9-slim
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y gcc && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY app.py .
+
+CMD ["python", "app.py"]
+EOF
+
+cat > .woodpecker.yml << 'EOF'
+variables:
+  - &low_resources
+    limits:
+      memory: 256M
+      cpus: "0.25"
+  - &default_resources
+    limits:
+      memory: 512M
+      cpus: "0.5"
+  - &high_resources
+    limits:
+      memory: 2G
+      cpus: "2.0"
+
+pipeline:
+  detect-resources:
+    image: alpine:latest
+    commands:
+      - echo "Detecting required resources for pipeline..."
+      - test -f requirements.txt && echo "Python dependencies detected"
+
+  build-standard-resource:
+    image: python:3.9-slim
+    <<: *default_resources
+    commands:
+      - pip install --no-cache-dir -r requirements.txt
+      - python -c "import psutil; print('Available memory MB:', psutil.virtual_memory().available // (1024**2))"
+      - echo "Standard resource build completed"
+
+  stress-test:
+    image: python:3.9-slim
+    <<: *high_resources
+    commands:
+      - pip install --no-cache-dir -r requirements.txt
+      - python app.py
+      - echo "Stress test completed"
+    artifacts:
+      - resource_report.txt
+
+  cleanup-optimize:
+    image: alpine:latest
+    <<: *low_resources
+    commands:
+      - df -h
+      - free -m
+      - echo "Cleanup completed"
+EOF
+
+git add .
+git commit -m "Initial commit with resource scaling pipeline"
+
+cd ~/woodpecker-scaling-lab
+Install psutil locally so you can run the app directly and validate it before it is used inside a pipeline container:
+
+pip install psutil==5.9.0
+python3 test-apps/scaling-demo/app.py
+Deliverable for Task 2: The command above must print Starting resource scaling demo at ..., live CPU/memory percentages during both the CPU and memory phases, and finish by writing test-apps/scaling-demo/resource_report.txt. Confirm the file exists with cat test-apps/scaling-demo/resource_report.txt and that it contains four lines with average/maximum CPU and memory percentages.
+
+Task 3: Testing Resource Scaling During Job Execution
+Subtask 3.1: Create a Load Testing Script
+cat > scripts/load-test.sh << 'EOF'
+#!/bin/bash
+
+# Load Testing Script for Woodpecker CI Resource Scaling
+TEST_REPO_PATH="$HOME/woodpecker-scaling-lab/test-apps/scaling-demo"
+
+simulate_light_load() {
+    echo "Simulating light load scenario..."
+    for i in {1..3}; do
+        echo "Triggering light load commit $i..."
+        cd "$TEST_REPO_PATH" || exit 1
+        echo "# Light load test $i - $(date)" >> README.md
+        git add README.md
+        git commit -m "Light load test $i" --quiet
+        sleep 5
+    done
+}
+
+simulate_medium_load() {
+    echo "Simulating medium load scenario..."
+    for i in {1..6}; do
+        echo "Triggering medium load commit $i..."
+        cd "$TEST_REPO_PATH" || exit 1
+        echo "# Medium load test $i - $(date)" >> README.md
+        git add README.md
+        git commit -m "Medium load test $i" --quiet
+        sleep 3
+    done
+}
+
+simulate_heavy_load() {
+    echo "Simulating heavy load scenario..."
+    for i in {1..10}; do
+        echo "Triggering heavy load commit $i..."
+        cd "$TEST_REPO_PATH" || exit 1
+        echo "# Heavy load test $i - $(date)" >> README.md
+        git add README.md
+        git commit -m "Heavy load test $i" --quiet
+        sleep 1
+    done
+}
+
+case "$1" in
+    light) simulate_light_load ;;
+    medium) simulate_medium_load ;;
+    heavy) simulate_heavy_load ;;
+    *)
+        echo "Usage: $0 {light|medium|heavy}"
+        exit 1
+        ;;
+esac
+EOF
+
+chmod +x scripts/load-test.sh
+
+# Run each load level and confirm commits accumulate
+./scripts/load-test.sh light
+cd test-apps/scaling-demo && git log --oneline | head -5 && cd ~/woodpecker-scaling-lab
+Deliverable for Subtask 3.1: git log --oneline inside test-apps/scaling-demo must show 3 new commits titled Light load test 1, Light load test 2, Light load test 3 after running the light load level.
+
+Subtask 3.2: Create the Resource Monitoring Dashboard Script
+cat > scripts/monitor-dashboard.sh << 'EOF'
+#!/bin/bash
+
+# Resource Monitoring Dashboard for Woodpecker CI
+REFRESH_INTERVAL=5
+LOG_FILE="monitoring_$(date +%Y%m%d_%H%M%S).log"
+
+display_header() {
+    clear
+    echo "========================================================"
+    echo "    Woodpecker CI Resource Scaling Monitor"
+    echo "========================================================"
+    echo "Refresh Interval: ${REFRESH_INTERVAL}s | Log: $LOG_FILE"
+    echo "Press Ctrl+C to exit"
+    echo "========================================================"
+    echo ""
+}
+
+get_woodpecker_stats() {
+    echo "WOODPECKER CI STATUS:"
+    echo "--------------------"
+
+    if curl -s -f http://localhost:8000/healthz > /dev/null 2>&1; then
+        echo "Server Status: RUNNING"
+    else
+        echo "Server Status: DOWN"
+    fi
+
+    AGENT_COUNT=$(docker ps --format '{{.Names}}' | grep -c woodpecker-agent)
+    echo "Active Agents: $AGENT_COUNT"
+
+    echo ""
+    echo "CONTAINER RESOURCE USAGE:"
+    echo "------------------------"
+    docker stats --no-stream --format "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}" | grep -E "NAME|woodpecker"
+
+    echo ""
+}
+
+get_system_stats() {
+    echo "SYSTEM RESOURCE USAGE:"
+    echo "---------------------"
+
+    local cpu_usage
+    cpu_usage=$(top -bn1 | grep "Cpu(s)" | awk '{print $2}' | cut -d'%' -f1)
+    echo "CPU Usage: ${cpu_usage}%"
+
+    local memory_info=$(free | grep Mem)
+    local total_mem=$(echo "$memory_info" | awk '{print $2}')
+    local used_mem=$(echo "$memory_info" | awk '{print $3}')
+    local memory_percent=$(echo "scale=1; $used_mem * 100 / $total_mem" | bc)
+    local used_gb=$(echo "scale=1; $used_mem / 1024 / 1024" | bc)
+    local total_gb=$(echo "scale=1; $total_mem / 1024 / 1024" | bc)
+    echo "Memory Usage: ${memory_percent}% (${used_gb}GB / ${total_gb}GB)"
+
+    local disk_usage=$(df -h / | awk 'NR==2 {print $5}')
+    echo "Disk Usage: $disk_usage"
+
+    local load_avg=$(uptime | awk -F'load average:' '{print $2}')
+    echo "Load Average:${load_avg}"
+
+    echo ""
+}
+
+get_docker_stats() {
+    echo "DOCKER SYSTEM INFO:"
+    echo "------------------"
+
+    local running_containers=$(docker ps -q | wc -l)
+    local total_containers=$(docker ps -aq | wc -l)
+    local images_count=$(docker images -q | wc -l)
+
+    echo "Running Containers: $running_containers"
+    echo "Total Containers: $total_containers"
+    echo "Images: $images_count"
+
+    echo ""
+    echo "Docker Disk Usage:"
+    docker system df
+
+    echo ""
+}
+
+log_metrics() {
+    local timestamp=$(date '+%Y-%m-%d %H:%M:%S')
+    local cpu_usage=$(top -bn1 | grep "Cpu(s)" | awk '{print $2}' | cut -d'%' -f1)
+    local memory_info=$(free | grep Mem)
+    local total_mem=$(echo "$memory_info" | awk '{print $2}')
+    local used_mem=$(echo "$memory_info" | awk '{print $3}')
+    local memory_percent=$(echo "scale=1; $used_mem * 100 / $total_mem" | bc)
+    local agent_count=$(docker ps --format '{{.Names}}' | grep -c woodpecker-agent)
+
+    echo "${timestamp},cpu=${cpu_usage}%,memory=${memory_percent}%,agents=${agent_count}" >> "$LOG_FILE"
+}
+
+run_dashboard() {
+    local cycles=${1:-3}
+    for ((i=1; i<=cycles; i++)); do
+        display_header
+        get_woodpecker_stats
+        get_system_stats
+        get_docker_stats
+        log_metrics
+        sleep "$REFRESH_INTERVAL"
+    done
+    echo "Dashboard run complete. Metrics logged to $LOG_FILE"
+}
+
+case "$1" in
+    run)
+        run_dashboard "${2:-3}"
+        ;;
+    log-once)
+        log_metrics
+        echo "Logged one metrics entry to $LOG_FILE"
+        cat "$LOG_FILE"
+        ;;
+    *)
+        echo "Usage: $0 {run [cycles]|log-once}"
+        exit 1
+        ;;
+esac
+EOF
+
+chmod +x scripts/monitor-dashboard.sh
+
+# Run a short, non-interactive dashboard cycle
+./scripts/monitor-dashboard.sh run 2
+Deliverable for Subtask 3.2: A file matching monitoring_*.log must be created in ~/woodpecker-scaling-lab containing at least 2 comma-separated lines with cpu=, memory=, and agents= fields. Confirm with cat monitoring_*.log. The terminal output from run 2 should display the dashboard header, Woodpecker status (RUNNING or DOWN), system resource usage, and Docker system info twice, once per refresh cycle.
+
+Expected Outcomes
+A running Woodpecker CI stack (server plus multiple agents) with Prometheus and Grafana available for monitoring at ports 9090 and 3000 respectively
+A working scaling script that can add and remove agent containers on demand, verified by inspecting docker ps
+A load-testing and monitoring toolchain that produces concrete, inspectable artifacts (resource_report.txt, monitoring_*.log, git commit history) demonstrating how resource usage changes under different load levels
+Cleanup
+When you have finished validating all deliverables, tear down the lab environment so containers and volumes do not continue consuming resources:
+
+cd ~/woodpecker-scaling-lab
+
+# Stop and remove all containers, networks, and named volumes created by this lab
+docker-compose down -v
+
+# Confirm no lab containers remain
+docker ps -a | grep woodpecker
+
+# Optional: remove pulled images if disk space is a concern
+docker image prune -a
+Conclusion
+In this lab, students built a complete Woodpecker CI environment from scratch, configured multiple agents behind a shared server, and layered Prometheus and Grafana on top for observability. They then implemented and exercised a dynamic agent-scaling script, a resource-aware pipeline definition with tiered resource limits, and a Python-based load-generating application to observe how CPU and memory usage change during pipeline execution. Finally, students created load-testing and monitoring dashboard scripts that produced concrete artifacts, commit histories, resource reports, and timestamped metrics logs, demonstrating measurable evidence of scaling behavior under light, medium, and heavy load. Through this process, students gained practical experience in resource scaling strategy design, monitoring instrumentation, and CI/CD performance troubleshooting, and they cleaned up their environment using docker-compose down -v to leave the machine in a clean state.
