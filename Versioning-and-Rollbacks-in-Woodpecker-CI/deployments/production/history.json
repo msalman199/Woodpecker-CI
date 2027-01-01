@@ -1,0 +1,30 @@
+[
+  {
+    "version": "8dfcfa14",
+    "environment": "production",
+    "timestamp": "2027-01-01T03:44:37+00:00",
+    "action": "deploy",
+    "status": "completed"
+  },
+  {
+    "version": "a8d36726",
+    "environment": "production",
+    "timestamp": "2027-01-01T03:44:37+00:00",
+    "action": "deploy",
+    "status": "completed"
+  },
+  {
+    "version": "c120ed42",
+    "environment": "production",
+    "timestamp": "2027-01-01T03:44:37+00:00",
+    "action": "deploy",
+    "status": "completed"
+  },
+  {
+    "version": "a8d36726",
+    "environment": "production",
+    "timestamp": "2027-01-01T03:44:46+00:00",
+    "action": "rollback",
+    "status": "completed"
+  }
+]
