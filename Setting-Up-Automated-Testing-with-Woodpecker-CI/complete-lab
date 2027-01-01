@@ -1,0 +1,382 @@
+Lab: Setting Up Automated Testing with Woodpecker CI
+Objectives
+By the end of this lab, students will be able to:
+
+Install and configure Woodpecker CI using Docker Compose on a Linux machine
+Build a sample Node.js/Express application with a Jest test suite
+Write Woodpecker CI pipeline configuration files (.woodpecker.yml) that run automated tests
+Validate pipeline configurations locally by simulating each pipeline step with Docker
+Troubleshoot common CI pipeline and container issues
+Prerequisites
+Before starting this lab, students should have:
+
+Basic understanding of Linux command line operations
+Familiarity with Git version control concepts
+Basic knowledge of JavaScript, Node.js, and npm
+Understanding of software testing concepts (unit tests, assertions)
+A Linux machine with sudo access and internet connectivity
+Install the required tools before beginning Task 1:
+
+# Update package lists
+sudo apt update
+
+# Install Git, curl, and build tools
+sudo apt install -y git curl ca-certificates gnupg build-essential
+
+# Install Docker Engine and the Compose plugin (Debian/Ubuntu-based systems)
+curl -fsSL https://get.docker.com -o get-docker.sh
+sudo sh get-docker.sh
+sudo usermod -aG docker "$USER"
+newgrp docker
+
+# Install Node.js (LTS) via NodeSource
+curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash -
+sudo apt-get install -y nodejs
+
+# Verify installations
+docker --version
+docker compose version
+node --version
+npm --version
+If docker compose version fails, your Docker installation may only include the standalone docker-compose binary. In that case use docker-compose instead of docker compose for the rest of this lab; both are referenced where relevant.
+
+Task 1: Install and Launch Woodpecker CI
+Step 1.1: Configure Git
+Set your Git identity, which is required to create commits later in this lab:
+
+git config --global user.name "Lab Student"
+git config --global user.email "student@example.com"
+git config --global init.defaultBranch main
+Step 1.2: Create the Woodpecker CI Docker Compose File
+Create a working directory and the Compose file that defines the Woodpecker server and agent:
+
+mkdir -p ~/woodpecker-ci/data
+cd ~/woodpecker-ci
+
+cat > docker-compose.yml << 'EOF'
+services:
+  woodpecker-server:
+    image: woodpeckerci/woodpecker-server:latest
+    ports:
+      - "8000:8000"
+      - "9000:9000"
+    volumes:
+      - ./data:/var/lib/woodpecker/
+    environment:
+      - WOODPECKER_OPEN=true
+      - WOODPECKER_HOST=http://localhost:8000
+      - WOODPECKER_AGENT_SECRET=lab-agent-secret-change-me
+    restart: unless-stopped
+
+  woodpecker-agent:
+    image: woodpeckerci/woodpecker-agent:latest
+    command: agent
+    restart: unless-stopped
+    depends_on:
+      - woodpecker-server
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - WOODPECKER_SERVER=woodpecker-server:9000
+      - WOODPECKER_AGENT_SECRET=lab-agent-secret-change-me
+      - WOODPECKER_MAX_WORKFLOWS=2
+EOF
+WOODPECKER_OPEN=true allows access without configuring an external OAuth provider, which keeps this lab self-contained. In a production deployment you would instead configure Woodpecker against a real Git forge (GitHub, GitLab, or Gitea) using OAuth credentials.
+
+Step 1.3: Start and Verify the Services
+docker compose up -d
+docker compose ps
+Wait about 15 seconds, then confirm the server is responding:
+
+curl -s -o /dev/null -w "HTTP status: %{http_code}\n" http://localhost:8000
+Deliverable: docker compose ps shows both woodpecker-server and woodpecker-agent containers with a status of Up, and the curl command prints HTTP status: 200. If you have a desktop environment or port forwarding available, opening http://localhost:8000 in a browser shows the Woodpecker CI welcome/login screen.
+
+Task 2: Build a Sample Application with Jest Tests
+Step 2.1: Scaffold the Application
+mkdir -p ~/sample-app
+cd ~/sample-app
+npm init -y
+npm install express
+npm install --save-dev jest supertest
+Step 2.2: Create the Express Application
+cat > app.js << 'EOF'
+const express = require('express');
+const app = express();
+const port = process.env.PORT || 3000;
+
+app.use(express.json());
+
+app.get('/', (req, res) => {
+  res.json({ message: 'Hello World!', status: 'success' });
+});
+
+app.get('/health', (req, res) => {
+  res.json({ status: 'healthy', timestamp: new Date().toISOString() });
+});
+
+app.post('/calculate', (req, res) => {
+  const { a, b, operation } = req.body;
+
+  if (typeof a !== 'number' || typeof b !== 'number') {
+    return res.status(400).json({ error: 'Invalid input: a and b must be numbers' });
+  }
+
+  let result;
+  switch (operation) {
+    case 'add':
+      result = a + b;
+      break;
+    case 'subtract':
+      result = a - b;
+      break;
+    case 'multiply':
+      result = a * b;
+      break;
+    case 'divide':
+      if (b === 0) {
+        return res.status(400).json({ error: 'Division by zero' });
+      }
+      result = a / b;
+      break;
+    default:
+      return res.status(400).json({ error: 'Invalid operation' });
+  }
+
+  res.json({ result, operation, inputs: { a, b } });
+});
+
+if (process.env.NODE_ENV !== 'test') {
+  app.listen(port, () => {
+    console.log(`Server running on port ${port}`);
+  });
+}
+
+module.exports = app;
+EOF
+Step 2.3: Create the Jest Test Suite
+cat > app.test.js << 'EOF'
+const request = require('supertest');
+const app = require('./app');
+
+describe('Sample Application Tests', () => {
+
+  describe('GET /', () => {
+    test('should return welcome message', async () => {
+      const response = await request(app).get('/');
+      expect(response.status).toBe(200);
+      expect(response.body.message).toBe('Hello World!');
+      expect(response.body.status).toBe('success');
+    });
+  });
+
+  describe('GET /health', () => {
+    test('should return health status', async () => {
+      const response = await request(app).get('/health');
+      expect(response.status).toBe(200);
+      expect(response.body.status).toBe('healthy');
+      expect(response.body.timestamp).toBeDefined();
+    });
+  });
+
+  describe('POST /calculate', () => {
+    test('should add two numbers correctly', async () => {
+      const response = await request(app)
+        .post('/calculate')
+        .send({ a: 5, b: 3, operation: 'add' });
+
+      expect(response.status).toBe(200);
+      expect(response.body.result).toBe(8);
+    });
+
+    test('should divide two numbers correctly', async () => {
+      const response = await request(app)
+        .post('/calculate')
+        .send({ a: 15, b: 3, operation: 'divide' });
+
+      expect(response.status).toBe(200);
+      expect(response.body.result).toBe(5);
+    });
+
+    test('should handle division by zero', async () => {
+      const response = await request(app)
+        .post('/calculate')
+        .send({ a: 10, b: 0, operation: 'divide' });
+
+      expect(response.status).toBe(400);
+      expect(response.body.error).toBe('Division by zero');
+    });
+
+    test('should handle invalid input types', async () => {
+      const response = await request(app)
+        .post('/calculate')
+        .send({ a: 'invalid', b: 5, operation: 'add' });
+
+      expect(response.status).toBe(400);
+      expect(response.body.error).toBe('Invalid input: a and b must be numbers');
+    });
+
+    test('should handle invalid operations', async () => {
+      const response = await request(app)
+        .post('/calculate')
+        .send({ a: 5, b: 3, operation: 'invalid' });
+
+      expect(response.status).toBe(400);
+      expect(response.body.error).toBe('Invalid operation');
+    });
+  });
+});
+EOF
+Step 2.4: Add Test Scripts and Run Locally
+cat > package.json << 'EOF'
+{
+  "name": "sample-app",
+  "version": "1.0.0",
+  "description": "Sample application for Woodpecker CI testing",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "test": "jest",
+    "test:coverage": "jest --coverage"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.18.2"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "supertest": "^6.3.3"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "collectCoverageFrom": ["*.js", "!node_modules/**"]
+  }
+}
+EOF
+
+npm install
+npm test
+Deliverable: Jest output shows Tests: 7 passed, 7 total (7 test cases across the three describe blocks). Run npm run test:coverage and confirm a coverage summary table is printed for app.js.
+
+Task 3: Write and Validate Woodpecker CI Pipeline Configurations
+Step 3.1: Initialize Git and Create the Primary Pipeline
+cd ~/sample-app
+git init
+git add .
+git commit -m "Initial commit: sample app with Jest tests"
+Create the main pipeline definition. Woodpecker CI pipeline files list steps under the steps key, each running as a container using the specified image:
+
+cat > .woodpecker.yml << 'EOF'
+steps:
+  test:
+    image: node:18-alpine
+    commands:
+      - npm ci
+      - npm test
+    when:
+      branch: main
+
+  coverage:
+    image: node:18-alpine
+    commands:
+      - npm ci
+      - npm run test:coverage
+    when:
+      branch: main
+
+  notify:
+    image: alpine:latest
+    commands:
+      - echo "Pipeline completed successfully"
+      - date
+    when:
+      branch: main
+EOF
+Step 3.2: Create an Environment-Variable Pipeline Variant
+cat > .woodpecker.env.yml << 'EOF'
+steps:
+  test-with-env:
+    image: node:18-alpine
+    environment:
+      NODE_ENV: test
+      LOG_LEVEL: debug
+    commands:
+      - echo "Environment: $NODE_ENV"
+      - echo "Log level: $LOG_LEVEL"
+      - npm ci
+      - npm test
+    when:
+      branch: main
+EOF
+
+git add .woodpecker.yml .woodpecker.env.yml
+git commit -m "Add Woodpecker CI pipeline configurations"
+Step 3.3: Validate Pipeline YAML and Simulate Execution Locally
+Since this lab runs on a single isolated machine without a connected Git forge, we validate the pipeline files structurally and simulate their step execution using Docker directly, mirroring exactly what the Woodpecker agent would run for each commands block.
+
+First, install a YAML validator and check both files parse correctly:
+
+pip3 install --user pyyaml 2>/dev/null || sudo apt install -y python3-yaml
+
+python3 -c "
+import yaml, sys
+
+files = ['.woodpecker.yml', '.woodpecker.env.yml']
+for f in files:
+    with open(f) as fh:
+        data = yaml.safe_load(fh)
+    assert 'steps' in data, f'{f}: missing steps key'
+    for name, step in data['steps'].items():
+        assert 'image' in step, f'{f}: step {name} missing image'
+        assert 'commands' in step, f'{f}: step {name} missing commands'
+    print(f'{f}: OK ({len(data[\"steps\"])} steps)')
+"
+Deliverable: the script prints .woodpecker.yml: OK (3 steps) and .woodpecker.env.yml: OK (1 steps) with no assertion errors.
+
+Now create a script that simulates running each step of the main pipeline using the same Docker images and commands Woodpecker would use:
+
+cat > ~/run-pipeline.sh << 'EOF'
+#!/bin/bash
+set -e
+
+echo "=== Woodpecker CI Pipeline Simulation ==="
+echo "Starting pipeline execution at $(date)"
+echo
+
+cd ~/sample-app
+
+echo "--- Step: test ---"
+docker run --rm -v "$(pwd)":/app -w /app node:18-alpine sh -c "npm ci && npm test"
+echo "Step 'test' completed successfully"
+echo
+
+echo "--- Step: coverage ---"
+docker run --rm -v "$(pwd)":/app -w /app node:18-alpine sh -c "npm ci && npm run test:coverage"
+echo "Step 'coverage' completed successfully"
+echo
+
+echo "--- Step: notify ---"
+docker run --rm alpine:latest sh -c "echo 'Pipeline completed successfully'; date"
+echo
+
+echo "=== Pipeline Execution Summary ==="
+echo "test: PASSED"
+echo "coverage: PASSED"
+echo "notify: PASSED"
+echo "Pipeline finished at $(date)"
+EOF
+
+chmod +x ~/run-pipeline.sh
+~/run-pipeline.sh
+Deliverable: the script runs to completion without a non-zero exit, printing PASSED for all three steps and a final summary with the completion timestamp. This confirms the pipeline configuration in .woodpecker.yml is both syntactically valid and functionally correct â�� every command it references actually succeeds inside the specified image.
+
+Expected Outcomes
+A running Woodpecker CI server and agent, reachable at http://localhost:8000, verified via docker compose ps and an HTTP 200 response
+A Node.js/Express application with 7 passing Jest tests and a generated coverage report
+Two validated Woodpecker pipeline configuration files (.woodpecker.yml, .woodpecker.env.yml) confirmed to be valid YAML with correct steps/image/commands structure, and a local simulation script proving every pipeline command executes successfully
+Troubleshooting
+Issue 1: docker compose up -d reports that ports 8000 or 9000 are already in use. Diagnostic hint: run sudo ss -tlnp | grep -E '8000|9000' to identify the conflicting process, then either stop that process or change the left-hand port mapping in docker-compose.yml (for example "8080:8000").
+
+Issue 2: npm test fails inside the Docker container in run-pipeline.sh but passes when run directly on the host. Diagnostic hint: compare node --version on the host against the node:18-alpine image version, and check whether node_modules from the host (built for a different platform) was accidentally copied into the container via the volume mount; run docker run --rm -v "$(pwd)":/app -w /app node:18-alpine sh -c "rm -rf node_modules && npm ci && npm test" to rule this out.
+
+Conclusion
+In this lab, you installed and configured Woodpecker CI using Docker Compose, built a Node.js and Express sample application, and wrote a full Jest test suite covering successful requests, input validation, and error handling. You then authored Woodpecker pipeline configuration files that define automated test and coverage steps, validated their YAML structure programmatically, and proved their correctness by simulating each pipeline step with the exact Docker images and commands the Woodpecker agent would execute. You now have a working mental model of how a Woodpecker CI pipeline is structured and how to verify it before ever connecting it to a live Git forge. As a next step, consider connecting this same repository and pipeline configuration to a real Git platform such as Gitea, GitHub, or GitLab so that Woodpecker triggers pipelines automatically on push, and explore extending the pipeline with deployment steps to a staging environment.
