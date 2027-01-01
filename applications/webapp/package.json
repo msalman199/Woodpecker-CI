@@ -1,0 +1,13 @@
+{
+  "name": "sample-webapp",
+  "version": "1.0.0",
+  "description": "Sample web application for CI/CD versioning and rollback testing",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "test": "echo \"Running tests...\" && exit 0"
+  },
+  "dependencies": {
+    "express": "^4.18.0"
+  }
+}

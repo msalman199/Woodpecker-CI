@@ -1,0 +1,24 @@
+steps:
+  build:
+    image: node:18-alpine
+    commands:
+      - cd applications/webapp
+      - npm install
+      - npm test
+
+  deploy-staging:
+    image: alpine:latest
+    commands:
+      - echo "Deploying commit ${CI_COMMIT_SHA} to staging"
+      - ./scripts/deploy.sh staging ${CI_COMMIT_SHA}
+    when:
+      branch: develop
+
+  deploy-production:
+    image: alpine:latest
+    commands:
+      - echo "Deploying commit ${CI_COMMIT_SHA} to production"
+      - ./scripts/deploy.sh production ${CI_COMMIT_SHA}
+    when:
+      branch: main
+      event: push
