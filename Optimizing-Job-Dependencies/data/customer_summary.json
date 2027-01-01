@@ -1,0 +1,702 @@
+{
+  "1": {
+    "name": "Customer_1",
+    "city": "New York",
+    "total_orders": 4,
+    "total_amount": 2372.57,
+    "avg_order_amount": 593.14
+  },
+  "2": {
+    "name": "Customer_2",
+    "city": "New York",
+    "total_orders": 5,
+    "total_amount": 3124.2,
+    "avg_order_amount": 624.84
+  },
+  "3": {
+    "name": "Customer_3",
+    "city": "Houston",
+    "total_orders": 5,
+    "total_amount": 2310.82,
+    "avg_order_amount": 462.16
+  },
+  "4": {
+    "name": "Customer_4",
+    "city": "Phoenix",
+    "total_orders": 3,
+    "total_amount": 1454.11,
+    "avg_order_amount": 484.7
+  },
+  "5": {
+    "name": "Customer_5",
+    "city": "Houston",
+    "total_orders": 4,
+    "total_amount": 1207.33,
+    "avg_order_amount": 301.83
+  },
+  "6": {
+    "name": "Customer_6",
+    "city": "Chicago",
+    "total_orders": 6,
+    "total_amount": 1718.3,
+    "avg_order_amount": 286.38
+  },
+  "7": {
+    "name": "Customer_7",
+    "city": "Chicago",
+    "total_orders": 7,
+    "total_amount": 4564.0,
+    "avg_order_amount": 652.0
+  },
+  "8": {
+    "name": "Customer_8",
+    "city": "Phoenix",
+    "total_orders": 2,
+    "total_amount": 565.07,
+    "avg_order_amount": 282.53
+  },
+  "9": {
+    "name": "Customer_9",
+    "city": "Chicago",
+    "total_orders": 8,
+    "total_amount": 4974.9,
+    "avg_order_amount": 621.86
+  },
+  "10": {
+    "name": "Customer_10",
+    "city": "Houston",
+    "total_orders": 2,
+    "total_amount": 341.79,
+    "avg_order_amount": 170.9
+  },
+  "11": {
+    "name": "Customer_11",
+    "city": "Houston",
+    "total_orders": 7,
+    "total_amount": 3932.69,
+    "avg_order_amount": 561.81
+  },
+  "12": {
+    "name": "Customer_12",
+    "city": "Houston",
+    "total_orders": 5,
+    "total_amount": 3164.82,
+    "avg_order_amount": 632.96
+  },
+  "13": {
+    "name": "Customer_13",
+    "city": "Chicago",
+    "total_orders": 3,
+    "total_amount": 1422.16,
+    "avg_order_amount": 474.05
+  },
+  "14": {
+    "name": "Customer_14",
+    "city": "Phoenix",
+    "total_orders": 2,
+    "total_amount": 1437.95,
+    "avg_order_amount": 718.98
+  },
+  "15": {
+    "name": "Customer_15",
+    "city": "Chicago",
+    "total_orders": 4,
+    "total_amount": 1724.56,
+    "avg_order_amount": 431.14
+  },
+  "16": {
+    "name": "Customer_16",
+    "city": "New York",
+    "total_orders": 6,
+    "total_amount": 2948.0,
+    "avg_order_amount": 491.33
+  },
+  "17": {
+    "name": "Customer_17",
+    "city": "Phoenix",
+    "total_orders": 1,
+    "total_amount": 836.86,
+    "avg_order_amount": 836.86
+  },
+  "18": {
+    "name": "Customer_18",
+    "city": "Houston",
+    "total_orders": 5,
+    "total_amount": 3023.2,
+    "avg_order_amount": 604.64
+  },
+  "19": {
+    "name": "Customer_19",
+    "city": "Chicago",
+    "total_orders": 9,
+    "total_amount": 4674.19,
+    "avg_order_amount": 519.35
+  },
+  "20": {
+    "name": "Customer_20",
+    "city": "Phoenix",
+    "total_orders": 6,
+    "total_amount": 1502.65,
+    "avg_order_amount": 250.44
+  },
+  "21": {
+    "name": "Customer_21",
+    "city": "Houston",
+    "total_orders": 3,
+    "total_amount": 2080.05,
+    "avg_order_amount": 693.35
+  },
+  "22": {
+    "name": "Customer_22",
+    "city": "Chicago",
+    "total_orders": 6,
+    "total_amount": 3035.63,
+    "avg_order_amount": 505.94
+  },
+  "23": {
+    "name": "Customer_23",
+    "city": "Phoenix",
+    "total_orders": 3,
+    "total_amount": 984.36,
+    "avg_order_amount": 328.12
+  },
+  "24": {
+    "name": "Customer_24",
+    "city": "Phoenix",
+    "total_orders": 9,
+    "total_amount": 5106.34,
+    "avg_order_amount": 567.37
+  },
+  "25": {
+    "name": "Customer_25",
+    "city": "Phoenix",
+    "total_orders": 4,
+    "total_amount": 2173.29,
+    "avg_order_amount": 543.32
+  },
+  "26": {
+    "name": "Customer_26",
+    "city": "New York",
+    "total_orders": 7,
+    "total_amount": 3172.89,
+    "avg_order_amount": 453.27
+  },
+  "27": {
+    "name": "Customer_27",
+    "city": "Chicago",
+    "total_orders": 4,
+    "total_amount": 2923.33,
+    "avg_order_amount": 730.83
+  },
+  "28": {
+    "name": "Customer_28",
+    "city": "New York",
+    "total_orders": 9,
+    "total_amount": 3326.22,
+    "avg_order_amount": 369.58
+  },
+  "29": {
+    "name": "Customer_29",
+    "city": "Phoenix",
+    "total_orders": 8,
+    "total_amount": 5025.93,
+    "avg_order_amount": 628.24
+  },
+  "30": {
+    "name": "Customer_30",
+    "city": "New York",
+    "total_orders": 6,
+    "total_amount": 2667.61,
+    "avg_order_amount": 444.6
+  },
+  "31": {
+    "name": "Customer_31",
+    "city": "Phoenix",
+    "total_orders": 5,
+    "total_amount": 2761.07,
+    "avg_order_amount": 552.21
+  },
+  "32": {
+    "name": "Customer_32",
+    "city": "Houston",
+    "total_orders": 7,
+    "total_amount": 2860.23,
+    "avg_order_amount": 408.6
+  },
+  "33": {
+    "name": "Customer_33",
+    "city": "New York",
+    "total_orders": 5,
+    "total_amount": 2291.06,
+    "avg_order_amount": 458.21
+  },
+  "34": {
+    "name": "Customer_34",
+    "city": "Chicago",
+    "total_orders": 6,
+    "total_amount": 2396.54,
+    "avg_order_amount": 399.42
+  },
+  "35": {
+    "name": "Customer_35",
+    "city": "Houston",
+    "total_orders": 5,
+    "total_amount": 3189.86,
+    "avg_order_amount": 637.97
+  },
+  "36": {
+    "name": "Customer_36",
+    "city": "Houston",
+    "total_orders": 2,
+    "total_amount": 1190.44,
+    "avg_order_amount": 595.22
+  },
+  "37": {
+    "name": "Customer_37",
+    "city": "Houston",
+    "total_orders": 4,
+    "total_amount": 2435.02,
+    "avg_order_amount": 608.75
+  },
+  "38": {
+    "name": "Customer_38",
+    "city": "New York",
+    "total_orders": 2,
+    "total_amount": 709.88,
+    "avg_order_amount": 354.94
+  },
+  "39": {
+    "name": "Customer_39",
+    "city": "Phoenix",
+    "total_orders": 8,
+    "total_amount": 4930.64,
+    "avg_order_amount": 616.33
+  },
+  "40": {
+    "name": "Customer_40",
+    "city": "Chicago",
+    "total_orders": 2,
+    "total_amount": 1020.15,
+    "avg_order_amount": 510.08
+  },
+  "41": {
+    "name": "Customer_41",
+    "city": "New York",
+    "total_orders": 5,
+    "total_amount": 3048.8,
+    "avg_order_amount": 609.76
+  },
+  "42": {
+    "name": "Customer_42",
+    "city": "Houston",
+    "total_orders": 2,
+    "total_amount": 1278.08,
+    "avg_order_amount": 639.04
+  },
+  "43": {
+    "name": "Customer_43",
+    "city": "New York",
+    "total_orders": 7,
+    "total_amount": 3184.59,
+    "avg_order_amount": 454.94
+  },
+  "44": {
+    "name": "Customer_44",
+    "city": "Houston",
+    "total_orders": 5,
+    "total_amount": 3291.02,
+    "avg_order_amount": 658.2
+  },
+  "45": {
+    "name": "Customer_45",
+    "city": "Chicago",
+    "total_orders": 8,
+    "total_amount": 4571.26,
+    "avg_order_amount": 571.41
+  },
+  "46": {
+    "name": "Customer_46",
+    "city": "New York",
+    "total_orders": 4,
+    "total_amount": 1366.03,
+    "avg_order_amount": 341.51
+  },
+  "47": {
+    "name": "Customer_47",
+    "city": "Chicago",
+    "total_orders": 4,
+    "total_amount": 1248.66,
+    "avg_order_amount": 312.16
+  },
+  "48": {
+    "name": "Customer_48",
+    "city": "New York",
+    "total_orders": 8,
+    "total_amount": 4356.22,
+    "avg_order_amount": 544.53
+  },
+  "49": {
+    "name": "Customer_49",
+    "city": "Phoenix",
+    "total_orders": 6,
+    "total_amount": 2882.95,
+    "avg_order_amount": 480.49
+  },
+  "50": {
+    "name": "Customer_50",
+    "city": "Houston",
+    "total_orders": 5,
+    "total_amount": 2163.63,
+    "avg_order_amount": 432.73
+  },
+  "51": {
+    "name": "Customer_51",
+    "city": "Houston",
+    "total_orders": 3,
+    "total_amount": 2095.63,
+    "avg_order_amount": 698.54
+  },
+  "52": {
+    "name": "Customer_52",
+    "city": "Chicago",
+    "total_orders": 9,
+    "total_amount": 4805.6,
+    "avg_order_amount": 533.96
+  },
+  "53": {
+    "name": "Customer_53",
+    "city": "Chicago",
+    "total_orders": 4,
+    "total_amount": 1941.14,
+    "avg_order_amount": 485.28
+  },
+  "54": {
+    "name": "Customer_54",
+    "city": "Chicago",
+    "total_orders": 4,
+    "total_amount": 1724.61,
+    "avg_order_amount": 431.15
+  },
+  "55": {
+    "name": "Customer_55",
+    "city": "New York",
+    "total_orders": 3,
+    "total_amount": 1172.01,
+    "avg_order_amount": 390.67
+  },
+  "56": {
+    "name": "Customer_56",
+    "city": "Phoenix",
+    "total_orders": 5,
+    "total_amount": 3168.42,
+    "avg_order_amount": 633.68
+  },
+  "57": {
+    "name": "Customer_57",
+    "city": "New York",
+    "total_orders": 0,
+    "total_amount": 0,
+    "avg_order_amount": 0
+  },
+  "58": {
+    "name": "Customer_58",
+    "city": "Chicago",
+    "total_orders": 0,
+    "total_amount": 0,
+    "avg_order_amount": 0
+  },
+  "59": {
+    "name": "Customer_59",
+    "city": "Houston",
+    "total_orders": 7,
+    "total_amount": 3200.69,
+    "avg_order_amount": 457.24
+  },
+  "60": {
+    "name": "Customer_60",
+    "city": "Phoenix",
+    "total_orders": 6,
+    "total_amount": 3106.36,
+    "avg_order_amount": 517.73
+  },
+  "61": {
+    "name": "Customer_61",
+    "city": "Phoenix",
+    "total_orders": 5,
+    "total_amount": 2949.77,
+    "avg_order_amount": 589.95
+  },
+  "62": {
+    "name": "Customer_62",
+    "city": "Chicago",
+    "total_orders": 3,
+    "total_amount": 2514.48,
+    "avg_order_amount": 838.16
+  },
+  "63": {
+    "name": "Customer_63",
+    "city": "Phoenix",
+    "total_orders": 2,
+    "total_amount": 1367.33,
+    "avg_order_amount": 683.66
+  },
+  "64": {
+    "name": "Customer_64",
+    "city": "Phoenix",
+    "total_orders": 6,
+    "total_amount": 4115.0,
+    "avg_order_amount": 685.83
+  },
+  "65": {
+    "name": "Customer_65",
+    "city": "New York",
+    "total_orders": 4,
+    "total_amount": 3012.1,
+    "avg_order_amount": 753.02
+  },
+  "66": {
+    "name": "Customer_66",
+    "city": "Houston",
+    "total_orders": 8,
+    "total_amount": 5471.17,
+    "avg_order_amount": 683.9
+  },
+  "67": {
+    "name": "Customer_67",
+    "city": "Phoenix",
+    "total_orders": 5,
+    "total_amount": 2009.99,
+    "avg_order_amount": 402.0
+  },
+  "68": {
+    "name": "Customer_68",
+    "city": "Houston",
+    "total_orders": 7,
+    "total_amount": 3436.87,
+    "avg_order_amount": 490.98
+  },
+  "69": {
+    "name": "Customer_69",
+    "city": "New York",
+    "total_orders": 6,
+    "total_amount": 2779.79,
+    "avg_order_amount": 463.3
+  },
+  "70": {
+    "name": "Customer_70",
+    "city": "Houston",
+    "total_orders": 4,
+    "total_amount": 2668.36,
+    "avg_order_amount": 667.09
+  },
+  "71": {
+    "name": "Customer_71",
+    "city": "Phoenix",
+    "total_orders": 5,
+    "total_amount": 3177.24,
+    "avg_order_amount": 635.45
+  },
+  "72": {
+    "name": "Customer_72",
+    "city": "Phoenix",
+    "total_orders": 4,
+    "total_amount": 2426.66,
+    "avg_order_amount": 606.66
+  },
+  "73": {
+    "name": "Customer_73",
+    "city": "Houston",
+    "total_orders": 8,
+    "total_amount": 5243.76,
+    "avg_order_amount": 655.47
+  },
+  "74": {
+    "name": "Customer_74",
+    "city": "Chicago",
+    "total_orders": 8,
+    "total_amount": 3142.8,
+    "avg_order_amount": 392.85
+  },
+  "75": {
+    "name": "Customer_75",
+    "city": "New York",
+    "total_orders": 4,
+    "total_amount": 1101.7,
+    "avg_order_amount": 275.43
+  },
+  "76": {
+    "name": "Customer_76",
+    "city": "Phoenix",
+    "total_orders": 8,
+    "total_amount": 3489.16,
+    "avg_order_amount": 436.14
+  },
+  "77": {
+    "name": "Customer_77",
+    "city": "Phoenix",
+    "total_orders": 2,
+    "total_amount": 879.67,
+    "avg_order_amount": 439.84
+  },
+  "78": {
+    "name": "Customer_78",
+    "city": "Houston",
+    "total_orders": 6,
+    "total_amount": 1910.13,
+    "avg_order_amount": 318.35
+  },
+  "79": {
+    "name": "Customer_79",
+    "city": "Chicago",
+    "total_orders": 6,
+    "total_amount": 3039.12,
+    "avg_order_amount": 506.52
+  },
+  "80": {
+    "name": "Customer_80",
+    "city": "New York",
+    "total_orders": 4,
+    "total_amount": 2123.59,
+    "avg_order_amount": 530.9
+  },
+  "81": {
+    "name": "Customer_81",
+    "city": "New York",
+    "total_orders": 11,
+    "total_amount": 6168.55,
+    "avg_order_amount": 560.78
+  },
+  "82": {
+    "name": "Customer_82",
+    "city": "Chicago",
+    "total_orders": 2,
+    "total_amount": 1030.35,
+    "avg_order_amount": 515.17
+  },
+  "83": {
+    "name": "Customer_83",
+    "city": "Phoenix",
+    "total_orders": 1,
+    "total_amount": 280.54,
+    "avg_order_amount": 280.54
+  },
+  "84": {
+    "name": "Customer_84",
+    "city": "New York",
+    "total_orders": 6,
+    "total_amount": 3697.93,
+    "avg_order_amount": 616.32
+  },
+  "85": {
+    "name": "Customer_85",
+    "city": "Phoenix",
+    "total_orders": 0,
+    "total_amount": 0,
+    "avg_order_amount": 0
+  },
+  "86": {
+    "name": "Customer_86",
+    "city": "Phoenix",
+    "total_orders": 4,
+    "total_amount": 2127.99,
+    "avg_order_amount": 532.0
+  },
+  "87": {
+    "name": "Customer_87",
+    "city": "Chicago",
+    "total_orders": 4,
+    "total_amount": 2890.24,
+    "avg_order_amount": 722.56
+  },
+  "88": {
+    "name": "Customer_88",
+    "city": "New York",
+    "total_orders": 4,
+    "total_amount": 2461.94,
+    "avg_order_amount": 615.49
+  },
+  "89": {
+    "name": "Customer_89",
+    "city": "New York",
+    "total_orders": 7,
+    "total_amount": 3069.84,
+    "avg_order_amount": 438.55
+  },
+  "90": {
+    "name": "Customer_90",
+    "city": "Chicago",
+    "total_orders": 5,
+    "total_amount": 3466.79,
+    "avg_order_amount": 693.36
+  },
+  "91": {
+    "name": "Customer_91",
+    "city": "Phoenix",
+    "total_orders": 7,
+    "total_amount": 5316.08,
+    "avg_order_amount": 759.44
+  },
+  "92": {
+    "name": "Customer_92",
+    "city": "New York",
+    "total_orders": 5,
+    "total_amount": 2408.35,
+    "avg_order_amount": 481.67
+  },
+  "93": {
+    "name": "Customer_93",
+    "city": "Phoenix",
+    "total_orders": 9,
+    "total_amount": 3092.62,
+    "avg_order_amount": 343.62
+  },
+  "94": {
+    "name": "Customer_94",
+    "city": "Chicago",
+    "total_orders": 7,
+    "total_amount": 2855.1,
+    "avg_order_amount": 407.87
+  },
+  "95": {
+    "name": "Customer_95",
+    "city": "New York",
+    "total_orders": 6,
+    "total_amount": 2905.77,
+    "avg_order_amount": 484.3
+  },
+  "96": {
+    "name": "Customer_96",
+    "city": "Chicago",
+    "total_orders": 4,
+    "total_amount": 2487.84,
+    "avg_order_amount": 621.96
+  },
+  "97": {
+    "name": "Customer_97",
+    "city": "Phoenix",
+    "total_orders": 6,
+    "total_amount": 2409.69,
+    "avg_order_amount": 401.62
+  },
+  "98": {
+    "name": "Customer_98",
+    "city": "New York",
+    "total_orders": 6,
+    "total_amount": 3752.65,
+    "avg_order_amount": 625.44
+  },
+  "99": {
+    "name": "Customer_99",
+    "city": "Phoenix",
+    "total_orders": 4,
+    "total_amount": 2346.39,
+    "avg_order_amount": 586.6
+  },
+  "100": {
+    "name": "Customer_100",
+    "city": "New York",
+    "total_orders": 3,
+    "total_amount": 1298.86,
+    "avg_order_amount": 432.95
+  }
+}

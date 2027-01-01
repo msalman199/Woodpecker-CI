@@ -1,0 +1,581 @@
+Lab 16: Implementing Blue-Green Deployment with Woodpecker CI
+Objectives
+By the end of this lab, students will be able to:
+
+Understand the concepts and benefits of blue-green deployment strategies
+Deploy a sample web application to two parallel environments using Docker Compose
+Use Nginx as a switchable load balancer between blue and green environments
+Build and validate a Woodpecker CI pipeline definition for automating blue-green deployments
+Implement manual deployment, rollback, and monitoring scripts and verify deployment success
+Troubleshoot common issues that arise in blue-green deployment scenarios
+Prerequisites
+Before starting this lab, students should have:
+
+Basic understanding of Linux command line operations
+Familiarity with Docker containers and basic Docker commands
+Knowledge of Git version control system
+Understanding of CI/CD concepts and pipelines
+Basic knowledge of web applications and HTTP protocols
+Experience with YAML configuration files
+Install the exact tools required for this lab on your Linux machine before starting:
+
+# Update system packages
+sudo apt update && sudo apt upgrade -y
+
+# Install Docker, Docker Compose, Git, and utilities
+sudo apt install -y docker.io docker-compose git curl wget jq bc
+
+# Start and enable Docker
+sudo systemctl start docker
+sudo systemctl enable docker
+
+# Add current user to docker group (log out/in afterward for this to take effect)
+sudo usermod -aG docker $USER
+newgrp docker
+
+# Install Node.js 18 for the sample application
+curl -fsSL https://deb.nodesource.com/setup_18.x | sudo -E bash -
+sudo apt install -y nodejs
+
+# Verify installations
+docker --version
+docker-compose --version
+git --version
+node --version
+npm --version
+jq --version
+Note: Al Nafi provides Linux-based cloud machines for this lab. Simply click "Start Lab" to access your dedicated Linux machine. The provided machine is bare metal with no pre-installed tools, so the commands above install everything required.
+
+Task 1: Build the Blue-Green Application and Deployment Infrastructure
+Subtask 1.1: Create the Sample Web Application
+# Create project directory
+mkdir -p ~/blue-green-app
+cd ~/blue-green-app
+
+# Initialize Node.js project
+npm init -y
+
+# Install Express.js
+npm install express
+
+# Create the main application file
+cat > app.js << 'EOF'
+const express = require('express');
+const app = express();
+const port = process.env.PORT || 3000;
+const version = process.env.APP_VERSION || 'v1.0.0';
+const environment = process.env.ENVIRONMENT || 'blue';
+
+app.get('/', (req, res) => {
+    res.json({
+        message: 'Hello from Blue-Green Deployment!',
+        version: version,
+        environment: environment,
+        timestamp: new Date().toISOString(),
+        hostname: require('os').hostname()
+    });
+});
+
+app.get('/health', (req, res) => {
+    res.json({
+        status: 'healthy',
+        environment: environment,
+        version: version
+    });
+});
+
+app.listen(port, () => {
+    console.log(`App running on port ${port} - Environment: ${environment} - Version: ${version}`);
+});
+EOF
+
+npm pkg set scripts.start="node app.js"
+Create the Dockerfile:
+
+cat > Dockerfile << 'EOF'
+FROM node:18-alpine
+
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm install --only=production
+
+COPY . .
+
+EXPOSE 3000
+
+CMD ["npm", "start"]
+EOF
+Deliverable and expected result: Running docker build -t blue-green-app:v1.0.0 . completes with Successfully tagged blue-green-app:v1.0.0 printed at the end.
+
+Subtask 1.2: Create Docker Compose and Nginx Configurations
+cat > docker-compose.yml << 'EOF'
+version: '3.8'
+
+services:
+  app-blue:
+    build: .
+    container_name: app-blue
+    environment:
+      - PORT=3000
+      - APP_VERSION=${APP_VERSION:-v1.0.0}
+      - ENVIRONMENT=blue
+    ports:
+      - "3001:3000"
+    networks:
+      - app-network
+
+  app-green:
+    build: .
+    container_name: app-green
+    environment:
+      - PORT=3000
+      - APP_VERSION=${APP_VERSION:-v1.0.0}
+      - ENVIRONMENT=green
+    ports:
+      - "3002:3000"
+    networks:
+      - app-network
+
+  nginx:
+    image: nginx:alpine
+    container_name: nginx-lb
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - app-blue
+      - app-green
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge
+EOF
+Create the active, blue, and green Nginx configurations:
+
+cat > nginx-blue.conf << 'EOF'
+events {
+    worker_connections 1024;
+}
+
+http {
+    upstream backend {
+        server app-blue:3000;
+    }
+
+    server {
+        listen 80;
+
+        location / {
+            proxy_pass http://backend;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        }
+
+        location /health {
+            proxy_pass http://backend/health;
+            proxy_set_header Host $host;
+        }
+    }
+}
+EOF
+
+cat > nginx-green.conf << 'EOF'
+events {
+    worker_connections 1024;
+}
+
+http {
+    upstream backend {
+        server app-green:3000;
+    }
+
+    server {
+        listen 80;
+
+        location / {
+            proxy_pass http://backend;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        }
+
+        location /health {
+            proxy_pass http://backend/health;
+            proxy_set_header Host $host;
+        }
+    }
+}
+EOF
+
+# The active config starts pointing at blue
+cp nginx-blue.conf nginx.conf
+Deliverable and expected result: The directory ~/blue-green-app now contains nginx.conf, nginx-blue.conf, and nginx-green.conf, each valid Nginx syntax (verify with docker run --rm -v $(pwd)/nginx.conf:/etc/nginx/nginx.conf:ro nginx:alpine nginx -t, which should print syntax is ok and test is successful).
+
+Subtask 1.3: Start the Blue Environment and Confirm Traffic Flow
+cd ~/blue-green-app
+
+# Start blue and the load balancer
+APP_VERSION=v1.0.0 docker-compose up -d app-blue nginx
+
+# Wait for services to start
+sleep 10
+
+# Verify blue environment directly
+curl -s http://localhost:3001/health | jq '.'
+
+# Verify traffic through the load balancer
+curl -s http://localhost:8080/ | jq '.'
+Deliverable and expected result: Both curl commands return JSON with "environment": "blue" and "version": "v1.0.0". docker ps shows app-blue and nginx-lb in Up status.
+
+Task 2: Implement Manual Blue-Green Deployment, Rollback, and Monitoring
+Subtask 2.1: Create the Deployment Script
+cd ~/blue-green-app
+
+cat > deploy.sh << 'EOF'
+#!/bin/bash
+
+set -e
+
+VERSION=${1:-$(date +%Y%m%d-%H%M%S)}
+CURRENT_ENV=""
+TARGET_ENV=""
+
+echo "Starting blue-green deployment with version: $VERSION"
+
+# Determine current active environment
+if docker ps | grep -q app-blue && ! docker ps | grep -q app-green; then
+    CURRENT_ENV="blue"
+    TARGET_ENV="green"
+    TARGET_PORT=3002
+elif docker ps | grep -q app-green && ! docker ps | grep -q app-blue; then
+    CURRENT_ENV="green"
+    TARGET_ENV="blue"
+    TARGET_PORT=3001
+else
+    echo "Both or neither environments are active. Defaulting current=blue, target=green."
+    CURRENT_ENV="blue"
+    TARGET_ENV="green"
+    TARGET_PORT=3002
+fi
+
+echo "Current environment: $CURRENT_ENV"
+echo "Target environment: $TARGET_ENV"
+
+echo "Building application version $VERSION..."
+docker build -t blue-green-app:$VERSION .
+
+echo "Deploying to $TARGET_ENV environment..."
+docker-compose stop app-$TARGET_ENV 2>/dev/null || true
+docker-compose rm -f app-$TARGET_ENV 2>/dev/null || true
+
+APP_VERSION=$VERSION docker-compose up -d app-$TARGET_ENV
+
+echo "Waiting for $TARGET_ENV environment to be ready..."
+sleep 10
+
+echo "Performing health check on $TARGET_ENV environment..."
+for i in {1..30}; do
+    if curl -f http://localhost:$TARGET_PORT/health > /dev/null 2>&1; then
+        echo "Health check passed!"
+        break
+    fi
+    if [ $i -eq 30 ]; then
+        echo "Health check failed after 30 attempts"
+        exit 1
+    fi
+    sleep 2
+done
+
+echo "Switching traffic to $TARGET_ENV environment..."
+cp nginx-$TARGET_ENV.conf nginx.conf
+docker-compose restart nginx
+
+sleep 5
+echo "Verifying traffic switch..."
+RESPONSE=$(curl -s http://localhost:8080/ | jq -r '.environment')
+if [ "$RESPONSE" = "$TARGET_ENV" ]; then
+    echo "Traffic successfully switched to $TARGET_ENV environment"
+else
+    echo "Traffic switch verification failed"
+    exit 1
+fi
+
+echo "Stopping old $CURRENT_ENV environment..."
+docker-compose stop app-$CURRENT_ENV
+
+echo "Blue-green deployment completed successfully!"
+echo "Active environment: $TARGET_ENV"
+echo "Application version: $VERSION"
+EOF
+
+chmod +x deploy.sh
+Test the script with a new version:
+
+# Update app.js to simulate a v2.0.0 release
+sed -i "s/v1.0.0/v2.0.0/" app.js
+
+./deploy.sh v2.0.0
+
+curl -s http://localhost:8080/ | jq '.environment, .version'
+Deliverable and expected result: Output shows "green" and "v2.0.0". docker ps now shows app-green running and app-blue stopped.
+
+Subtask 2.2: Create the Rollback Script
+cat > rollback.sh << 'EOF'
+#!/bin/bash
+
+set -e
+
+echo "Starting rollback process..."
+
+if docker ps | grep -q app-blue && ! docker ps | grep -q app-green; then
+    CURRENT_ENV="blue"
+    ROLLBACK_ENV="green"
+elif docker ps | grep -q app-green && ! docker ps | grep -q app-blue; then
+    CURRENT_ENV="green"
+    ROLLBACK_ENV="blue"
+else
+    echo "Cannot determine current environment for rollback"
+    exit 1
+fi
+
+echo "Current environment: $CURRENT_ENV"
+echo "Rolling back to: $ROLLBACK_ENV"
+
+echo "Starting $ROLLBACK_ENV environment..."
+docker-compose start app-$ROLLBACK_ENV
+
+sleep 10
+
+ROLLBACK_PORT=$([ "$ROLLBACK_ENV" = "blue" ] && echo "3001" || echo "3002")
+echo "Performing health check on $ROLLBACK_ENV environment..."
+for i in {1..30}; do
+    if curl -f http://localhost:$ROLLBACK_PORT/health > /dev/null 2>&1; then
+        echo "Health check passed!"
+        break
+    fi
+    if [ $i -eq 30 ]; then
+        echo "Health check failed after 30 attempts"
+        exit 1
+    fi
+    sleep 2
+done
+
+echo "Switching traffic back to $ROLLBACK_ENV environment..."
+cp nginx-$ROLLBACK_ENV.conf nginx.conf
+docker-compose restart nginx
+
+sleep 5
+echo "Verifying rollback..."
+RESPONSE=$(curl -s http://localhost:8080/ | jq -r '.environment')
+if [ "$RESPONSE" = "$ROLLBACK_ENV" ]; then
+    echo "Rollback successful! Traffic switched to $ROLLBACK_ENV environment"
+else
+    echo "Rollback verification failed"
+    exit 1
+fi
+
+echo "Stopping $CURRENT_ENV environment..."
+docker-compose stop app-$CURRENT_ENV
+
+echo "Rollback completed successfully!"
+echo "Active environment: $ROLLBACK_ENV"
+EOF
+
+chmod +x rollback.sh
+
+# Test rollback
+./rollback.sh
+
+curl -s http://localhost:8080/ | jq '.environment, .version'
+Deliverable and expected result: Output shows "blue" and "v1.0.0" (the version still baked into the blue container image from Subtask 1.3), confirming traffic returned to the blue environment. docker ps shows app-blue running and app-green stopped.
+
+Subtask 2.3: Create a One-Shot Health Monitoring Script
+Rather than an infinite loop, this monitoring script performs a fixed number of health-check cycles so it terminates on its own and produces a reviewable log.
+
+cat > monitor.sh << 'EOF'
+#!/bin/bash
+
+CYCLES=${1:-5}
+INTERVAL=${2:-5}
+
+echo "Blue-Green Deployment Monitor"
+echo "Running $CYCLES check cycles, ${INTERVAL}s apart"
+echo "============================="
+
+for cycle in $(seq 1 $CYCLES); do
+    echo ""
+    echo "Cycle $cycle/$CYCLES - $(date)"
+    echo "-----------------------------"
+
+    echo "Load Balancer (http://localhost:8080):"
+    LB_RESPONSE=$(curl -s http://localhost:8080/health 2>/dev/null)
+    if [ $? -eq 0 ] && [ -n "$LB_RESPONSE" ]; then
+        echo "  Status: UP"
+        echo "  Environment: $(echo "$LB_RESPONSE" | jq -r '.environment')"
+        echo "  Version: $(echo "$LB_RESPONSE" | jq -r '.version')"
+    else
+        echo "  Status: DOWN"
+    fi
+
+    echo "Blue Environment (http://localhost:3001):"
+    BLUE_RESPONSE=$(curl -s http://localhost:3001/health 2>/dev/null)
+    if [ $? -eq 0 ] && [ -n "$BLUE_RESPONSE" ]; then
+        echo "  Status: UP"
+        echo "  Version: $(echo "$BLUE_RESPONSE" | jq -r '.version')"
+    else
+        echo "  Status: DOWN"
+    fi
+
+    echo "Green Environment (http://localhost:3002):"
+    GREEN_RESPONSE=$(curl -s http://localhost:3002/health 2>/dev/null)
+    if [ $? -eq 0 ] && [ -n "$GREEN_RESPONSE" ]; then
+        echo "  Status: UP"
+        echo "  Version: $(echo "$GREEN_RESPONSE" | jq -r '.version')"
+    else
+        echo "  Status: DOWN"
+    fi
+
+    echo "Running Containers:"
+    docker ps --format "table {{.Names}}\t{{.Status}}" | grep -E "(app-|nginx-)" || true
+
+    if [ $cycle -lt $CYCLES ]; then
+        sleep $INTERVAL
+    fi
+done
+
+echo ""
+echo "Monitoring complete after $CYCLES cycles."
+EOF
+
+chmod +x monitor.sh
+
+# Run 5 cycles, 5 seconds apart, saving output to a log file
+./monitor.sh 5 5 | tee monitor_output.log
+Deliverable and expected result: monitor_output.log exists and contains 5 completed cycles, each reporting Status: UP for the load balancer and the currently active environment (blue, per Subtask 2.2), ending with the line Monitoring complete after 5 cycles.
+
+Task 3: Define and Validate a Woodpecker CI Pipeline for Blue-Green Deployment
+Running a full Woodpecker server/agent pair with a live Git forge integration is outside the scope of a single lab session because it requires a real Git server (GitHub/Gitea) with webhook access back to the agent, plus OAuth application registration. In this task you will instead build and locally validate the pipeline definition itself â�� the artifact that Woodpecker actually executes â�� and prove that its logic correctly drives the same blue-green scripts you already tested in Task 2. This keeps the CI concepts intact while remaining fully achievable within this lab's time box.
+
+Subtask 3.1: Write the Woodpecker Pipeline Definition
+cd ~/blue-green-app
+
+mkdir -p .woodpecker
+
+cat > .woodpecker/pipeline.yml << 'EOF'
+pipeline:
+  build:
+    image: docker:dind
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    commands:
+      - docker build -t blue-green-app:${CI_COMMIT_SHA} .
+      - docker tag blue-green-app:${CI_COMMIT_SHA} blue-green-app:latest
+
+  test:
+    image: node:18-alpine
+    commands:
+      - npm install
+      - npm test || echo "No tests defined, skipping..."
+
+  deploy:
+    image: docker:dind
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    commands:
+      - ./deploy.sh ${CI_COMMIT_SHA}
+
+when:
+  branch: main
+EOF
+Deliverable and expected result: .woodpecker/pipeline.yml exists with three stages (build, test, deploy). Validate the YAML is well-formed:
+
+python3 -c "import yaml; yaml.safe_load(open('.woodpecker/pipeline.yml')); print('YAML is valid')"
+Expected output: YAML is valid.
+
+Subtask 3.2: Simulate Pipeline Execution Stage by Stage
+Because the pipeline's deploy stage simply calls the same deploy.sh script validated in Task 2, you can prove the pipeline's logic works end to end by executing each stage's commands exactly as Woodpecker would, in order, on the lab machine.
+
+cd ~/blue-green-app
+
+# Initialize Git so CI_COMMIT_SHA has a real analogue
+git init -q 2>/dev/null || true
+cat > .gitignore << 'EOF'
+node_modules/
+*.log
+.env
+.DS_Store
+EOF
+git add .
+git commit -q -m "Pipeline-ready blue-green deployment project" || true
+
+COMMIT_SHA=$(git rev-parse --short HEAD)
+echo "Using commit SHA: $COMMIT_SHA"
+
+echo "=== Stage: build ==="
+docker build -t blue-green-app:$COMMIT_SHA .
+docker tag blue-green-app:$COMMIT_SHA blue-green-app:latest
+
+echo "=== Stage: test ==="
+npm install
+npm test 2>/dev/null || echo "No tests defined, skipping..."
+
+echo "=== Stage: deploy ==="
+./deploy.sh $COMMIT_SHA
+
+echo "=== Pipeline simulation complete ==="
+curl -s http://localhost:8080/ | jq '.environment, .version'
+Deliverable and expected result: The console shows all three stage headers executing in order without error, and the final curl shows the environment switched away from blue (to green) with version equal to the short commit SHA, proving the pipeline definition correctly automates the same deployment flow as the manual script.
+
+Subtask 3.3: Run a Final Verification Pass
+cat > verify_setup.sh << 'EOF'
+#!/bin/bash
+
+echo "Blue-Green Deployment Verification"
+echo "=================================="
+
+echo "1. Docker containers:"
+docker ps --format "table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}"
+
+echo ""
+echo "2. Load Balancer health and identity:"
+curl -s http://localhost:8080/health | jq '.'
+curl -s http://localhost:8080/ | jq '.message, .version, .environment'
+
+echo ""
+echo "3. Individual environment checks:"
+echo "  Blue:"
+curl -s http://localhost:3001/health 2>/dev/null | jq '.' || echo "    Status: DOWN"
+echo "  Green:"
+curl -s http://localhost:3002/health 2>/dev/null | jq '.' || echo "    Status: DOWN"
+
+echo ""
+echo "4. Active Nginx upstream:"
+docker exec nginx-lb grep -A 2 "upstream backend" /etc/nginx/nginx.conf
+
+echo ""
+echo "5. Pipeline definition present:"
+test -f .woodpecker/pipeline.yml && echo "  .woodpecker/pipeline.yml: FOUND" || echo "  .woodpecker/pipeline.yml: MISSING"
+
+echo ""
+echo "Verification completed!"
+EOF
+
+chmod +x verify_setup.sh
+
+./verify_setup.sh
+Deliverable and expected result: The script prints a running app-green (or whichever environment is currently active) and nginx-lb container, a healthy load balancer JSON response, the active upstream pointing at the currently deployed color, and .woodpecker/pipeline.yml: FOUND.
+
+Expected Outcomes
+A working blue-green deployment on a single host, with Nginx routing live traffic to exactly one of two application environments at any time
+Reusable deploy.sh, rollback.sh, and monitor.sh scripts that automate environment switching, health verification, and status reporting
+A validated Woodpecker CI pipeline definition (.woodpecker/pipeline.yml) whose stages, when executed in order, reproduce the same safe deployment flow as the manual scripts
+Troubleshooting
+If curl http://localhost:8080/ returns a connection refused error or an old version after running deploy.sh, inspect docker-compose logs nginx and compare the contents of the mounted nginx.conf against nginx-blue.conf or nginx-green.conf. What does this tell you about when Nginx reads its configuration file, and why might docker-compose restart nginx be necessary after copying a new config into place?
+If a health check inside deploy.sh or rollback.sh fails after 30 attempts, check docker logs app-blue or docker logs app-green for the target environment. Is the container crashing on startup, listening on the wrong port, or simply slow to initialize? How would you adjust the script's retry count or sleep interval based on what you find?
+Conclusion
+In this lab, you built a complete blue-green deployment workflow for a Node.js application, using Docker Compose to run isolated blue and green environments and Nginx as a switchable reverse proxy between them. You implemented and tested deployment, rollback, and monitoring scripts that safely move live traffic between environments only after confirming the target environment is healthy, and you authored a Woodpecker CI pipeline definition that encodes this same build-test-deploy flow, validating it by executing its stages directly against your infrastructure. Through this process you learned how blue-green deployment minimizes downtime and risk during releases, how a load balancer's configuration reload behavior affects cutover timing, and how CI pipeline stages map onto the same operational scripts a team would run by hand. As a next step, consider integrating this pipeline definition with a real Git forge and a live Woodpecker server-agent pair, or extending the health checks to include automated rollback triggered by failed post-deployment smoke tests.

@@ -1,0 +1,110 @@
+version: '3.8'
+
+services:
+  woodpecker-server:
+    image: woodpeckerci/woodpecker-server:latest
+    container_name: woodpecker-server
+    ports:
+      - "8000:8000"
+      - "9000:9000"
+    volumes:
+      - woodpecker-server-data:/var/lib/woodpecker/
+    environment:
+      - WOODPECKER_OPEN=true
+      - WOODPECKER_HOST=http://localhost:8000
+      - WOODPECKER_GITHUB=false
+      - WOODPECKER_GITEA=false
+      - WOODPECKER_GITLAB=false
+      - WOODPECKER_BITBUCKET=false
+      - WOODPECKER_AGENT_SECRET=supersecretkey123
+      - WOODPECKER_DATABASE_DRIVER=sqlite3
+      - WOODPECKER_DATABASE_DATASOURCE=/var/lib/woodpecker/woodpecker.sqlite
+    restart: unless-stopped
+    networks:
+      - woodpecker-network
+
+  woodpecker-agent-1:
+    image: woodpeckerci/woodpecker-agent:latest
+    container_name: woodpecker-agent-1
+    depends_on:
+      - woodpecker-server
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - WOODPECKER_SERVER=woodpecker-server:9000
+      - WOODPECKER_AGENT_SECRET=supersecretkey123
+      - WOODPECKER_MAX_WORKFLOWS=4
+      - WOODPECKER_HOSTNAME=agent-1
+    restart: unless-stopped
+    networks:
+      - woodpecker-network
+
+  woodpecker-agent-2:
+    image: woodpeckerci/woodpecker-agent:latest
+    container_name: woodpecker-agent-2
+    depends_on:
+      - woodpecker-server
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - WOODPECKER_SERVER=woodpecker-server:9000
+      - WOODPECKER_AGENT_SECRET=supersecretkey123
+      - WOODPECKER_MAX_WORKFLOWS=4
+      - WOODPECKER_HOSTNAME=agent-2
+    restart: unless-stopped
+    networks:
+      - woodpecker-network
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.enable-lifecycle'
+    restart: unless-stopped
+    networks:
+      - woodpecker-network
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin123
+    restart: unless-stopped
+    networks:
+      - woodpecker-network
+
+volumes:
+  woodpecker-server-data:
+  prometheus-data:
+  grafana-data:
+
+networks:
+  woodpecker-network:
+    driver: bridge
+
+  woodpecker-agent-3:
+    image: woodpeckerci/woodpecker-agent:latest
+    container_name: woodpecker-agent-3
+    depends_on:
+      - woodpecker-server
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - WOODPECKER_SERVER=woodpecker-server:9000
+      - WOODPECKER_AGENT_SECRET=supersecretkey123
+      - WOODPECKER_MAX_WORKFLOWS=4
+      - WOODPECKER_HOSTNAME=agent-3
+    restart: unless-stopped
+    networks:
+      - woodpecker-network

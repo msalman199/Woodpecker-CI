@@ -1,0 +1,15 @@
+{
+  "name": "woodpecker-docker-app",
+  "version": "1.0.0",
+  "description": "Sample application for Woodpecker CI Docker build",
+  "main": "src/app.js",
+  "scripts": {
+    "start": "node src/app.js",
+    "test": "echo \"No tests specified\" && exit 0"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  },
+  "author": "Lab User",
+  "license": "MIT"
+}

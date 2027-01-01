@@ -1,0 +1,6 @@
+Resource Usage Report
+====================
+Average CPU Usage: 31.7%
+Maximum CPU Usage: 54.3%
+Average Memory Usage: 12.2%
+Maximum Memory Usage: 12.4%

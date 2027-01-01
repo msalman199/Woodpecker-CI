@@ -1,0 +1,683 @@
+Lab 10: Monitoring Woodpecker CI Pipelines
+Lab Objectives
+By the end of this lab, students will be able to:
+
+Set up comprehensive monitoring for Woodpecker CI pipeline execution
+Implement logging mechanisms to track pipeline progress and capture detailed execution information
+Configure notification tools to alert on pipeline status changes
+Troubleshoot failed jobs using monitoring data and logs
+Analyze pipeline metrics and produce actionable troubleshooting reports
+Prerequisites
+Before starting this lab, students should have:
+
+Basic understanding of CI/CD concepts and pipeline workflows
+Familiarity with Linux command line operations
+Knowledge of Docker containers and containerization concepts
+Understanding of Git version control system
+Basic knowledge of YAML configuration files
+Previous experience with Woodpecker CI from earlier labs
+Required tools are installed during the lab, but for reference the exact packages needed are:
+
+sudo apt update && sudo apt upgrade -y
+sudo apt install -y git curl wget jq tree htop python3 python3-pip
+curl -fsSL https://get.docker.com -o get-docker.sh
+sudo sh get-docker.sh
+sudo usermod -aG docker $USER
+newgrp docker
+sudo curl -L "https://github.com/docker/compose/releases/latest/download/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
+sudo chmod +x /usr/local/bin/docker-compose
+Lab Environment
+Al Nafi provides Linux-based cloud machines for this lab. Simply click Start Lab to access your dedicated environment. The provided Linux machine is bare metal with no pre-installed tools, so you will install all required tools during the lab exercises.
+
+Task 1: Set Up Pipeline Monitoring
+Subtask 1.1: Install Required Tools and Woodpecker CI
+# Update system packages
+sudo apt update && sudo apt upgrade -y
+
+# Install Docker
+curl -fsSL https://get.docker.com -o get-docker.sh
+sudo sh get-docker.sh
+sudo usermod -aG docker $USER
+newgrp docker
+
+# Install Git and other utilities
+sudo apt install -y git curl wget jq tree htop python3 python3-pip
+
+# Install Docker Compose
+sudo curl -L "https://github.com/docker/compose/releases/latest/download/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
+sudo chmod +x /usr/local/bin/docker-compose
+
+# Verify installations
+docker --version
+docker-compose --version
+git --version
+Now set up the Woodpecker CI server and agent.
+
+# Create lab directory structure
+mkdir -p ~/woodpecker-monitoring-lab
+cd ~/woodpecker-monitoring-lab
+mkdir -p logs configs scripts reports sample-project
+
+# Create Docker Compose file for Woodpecker CI
+cat > docker-compose.yml << 'EOF'
+version: '3.8'
+
+services:
+  woodpecker-server:
+    image: woodpeckerci/woodpecker-server:latest
+    container_name: woodpecker-server
+    ports:
+      - "8000:8000"
+      - "9000:9000"
+    volumes:
+      - woodpecker-server-data:/var/lib/woodpecker/
+      - ./logs:/var/log/woodpecker
+    environment:
+      - WOODPECKER_OPEN=true
+      - WOODPECKER_HOST=http://localhost:8000
+      - WOODPECKER_ADMIN=admin
+      - WOODPECKER_LOG_LEVEL=debug
+      - WOODPECKER_DATABASE_DRIVER=sqlite3
+      - WOODPECKER_DATABASE_DATASOURCE=/var/lib/woodpecker/woodpecker.sqlite
+    restart: unless-stopped
+
+  woodpecker-agent:
+    image: woodpeckerci/woodpecker-agent:latest
+    container_name: woodpecker-agent
+    command: agent
+    restart: unless-stopped
+    depends_on:
+      - woodpecker-server
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./logs:/var/log/woodpecker
+    environment:
+      - WOODPECKER_SERVER=woodpecker-server:9000
+      - WOODPECKER_AGENT_SECRET=your-secret-key
+      - WOODPECKER_LOG_LEVEL=debug
+      - WOODPECKER_HOSTNAME=agent-1
+
+volumes:
+  woodpecker-server-data:
+EOF
+
+# Start Woodpecker CI
+docker-compose up -d
+
+echo "Waiting for Woodpecker CI to start..."
+sleep 30
+
+docker-compose ps
+Deliverable: docker-compose ps shows woodpecker-server and woodpecker-agent both in an Up state, and curl -s -o /dev/null -w "%{http_code}" http://localhost:8000 returns 200.
+
+Subtask 1.2: Create a Sample Project with a Monitored Pipeline
+cd ~/woodpecker-monitoring-lab/sample-project
+
+git init
+git config user.name "Lab User"
+git config user.email "lab@example.com"
+
+cat > app.py << 'EOF'
+#!/usr/bin/env python3
+import time
+import random
+import sys
+
+def main():
+    print("Starting application...")
+    processing_time = random.randint(3, 6)
+    print(f"Processing will take {processing_time} seconds")
+
+    for i in range(processing_time):
+        time.sleep(1)
+        print(f"Processing step {i+1}/{processing_time}")
+
+    if random.random() < 0.3:
+        print("ERROR: Random failure occurred!")
+        sys.exit(1)
+
+    print("Application completed successfully!")
+    return 0
+
+if __name__ == "__main__":
+    main()
+EOF
+
+cat > requirements.txt << 'EOF'
+# No external dependencies for this simple example
+EOF
+
+cat > Dockerfile << 'EOF'
+FROM python:3.9-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install -r requirements.txt
+COPY app.py .
+RUN chmod +x app.py
+CMD ["python", "app.py"]
+EOF
+
+cat > README.md << 'EOF'
+# Sample Project for Woodpecker Monitoring Lab
+EOF
+
+cat > .woodpecker.yml << 'EOF'
+pipeline:
+  build:
+    image: python:3.9-slim
+    commands:
+      - echo "=== Build Stage Started ==="
+      - echo "Build timestamp: $(date)"
+      - python --version
+      - ls -la
+      - echo "=== Build Stage Completed ==="
+
+  test:
+    image: python:3.9-slim
+    commands:
+      - echo "=== Test Stage Started ==="
+      - echo "Test timestamp: $(date)"
+      - python -c "print('All tests passed!')"
+      - echo "=== Test Stage Completed ==="
+
+  deploy:
+    image: python:3.9-slim
+    commands:
+      - echo "=== Deploy Stage Started ==="
+      - echo "Deploy timestamp: $(date)"
+      - python app.py
+      - echo "=== Deploy Stage Completed ==="
+    when:
+      branch: main
+
+  notify:
+    image: alpine:latest
+    commands:
+      - echo "=== Notification Stage ==="
+      - echo "Pipeline completed at: $(date)"
+    when:
+      status: [success, failure]
+EOF
+
+git add .
+git commit -m "Initial commit with monitoring-ready pipeline"
+
+echo "Sample project created successfully!"
+Deliverable: git log --oneline in sample-project shows one commit, and tree (or ls -la) shows app.py, Dockerfile, requirements.txt, and .woodpecker.yml.
+
+Task 2: Implement Logging and Notification Tools
+Subtask 2.1: Set Up Prometheus and Grafana for Metrics
+cd ~/woodpecker-monitoring-lab
+
+cat > docker-compose-monitoring.yml << 'EOF'
+version: '3.8'
+
+services:
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./configs/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=200h'
+      - '--web.enable-lifecycle'
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./configs/grafana-datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin123
+      - GF_USERS_ALLOW_SIGN_UP=false
+    restart: unless-stopped
+
+  node-exporter:
+    image: prom/node-exporter:latest
+    container_name: node-exporter
+    ports:
+      - "9100:9100"
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.rootfs=/rootfs'
+      - '--path.sysfs=/host/sys'
+      - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
+    restart: unless-stopped
+
+volumes:
+  prometheus-data:
+  grafana-data:
+EOF
+
+cat > configs/prometheus.yml << 'EOF'
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  - job_name: 'node-exporter'
+    static_configs:
+      - targets: ['node-exporter:9100']
+
+  - job_name: 'woodpecker-server'
+    static_configs:
+      - targets: ['woodpecker-server:8000']
+    metrics_path: '/metrics'
+    scrape_interval: 30s
+EOF
+
+cat > configs/grafana-datasources.yml << 'EOF'
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: true
+EOF
+
+docker-compose -f docker-compose-monitoring.yml up -d
+
+echo "Waiting for monitoring stack to start..."
+sleep 30
+
+docker-compose -f docker-compose-monitoring.yml ps
+Deliverable: Visiting http://localhost:9090/targets shows prometheus, node-exporter, and woodpecker-server as scrape targets (woodpecker-server may show as down since it does not expose /metrics by default, which is expected and discussed in Task 3). Visiting http://localhost:3000 (login admin / admin123) shows Grafana with the Prometheus data source configured under Connections > Data sources.
+
+Subtask 2.2: Set Up a Webhook Notification Receiver
+cd ~/woodpecker-monitoring-lab
+
+mkdir -p scripts
+cat > scripts/webhook_server.py << 'EOF'
+#!/usr/bin/env python3
+import http.server
+import socketserver
+import json
+from datetime import datetime
+
+LOG_PATH = "/scripts/webhook.log"
+
+class WebhookHandler(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        content_length = int(self.headers.get('Content-Length', 0))
+        post_data = self.rfile.read(content_length)
+
+        try:
+            data = json.loads(post_data.decode('utf-8')) if post_data else {}
+        except json.JSONDecodeError:
+            data = {"raw": post_data.decode('utf-8', errors='replace')}
+
+        timestamp = datetime.now().isoformat()
+        log_entry = {
+            "timestamp": timestamp,
+            "path": self.path,
+            "data": data
+        }
+
+        with open(LOG_PATH, 'a') as f:
+            f.write(json.dumps(log_entry) + '\n')
+
+        print(f"[{timestamp}] Webhook received: {self.path}")
+        print(f"Data: {json.dumps(data, indent=2)}")
+
+        self.send_response(200)
+        self.send_header('Content-type', 'application/json')
+        self.end_headers()
+        self.wfile.write(json.dumps({"status": "received"}).encode())
+
+    def do_GET(self):
+        if self.path == '/health':
+            self.send_response(200)
+            self.send_header('Content-type', 'text/plain')
+            self.end_headers()
+            self.wfile.write(b'OK')
+        else:
+            self.send_response(404)
+            self.end_headers()
+
+    def log_message(self, format, *args):
+        pass
+
+if __name__ == "__main__":
+    PORT = 8080
+    with socketserver.TCPServer(("", PORT), WebhookHandler) as httpd:
+        print(f"Webhook server running on port {PORT}")
+        httpd.serve_forever()
+EOF
+
+cat > scripts/Dockerfile << 'EOF'
+FROM python:3.9-alpine
+WORKDIR /scripts
+COPY webhook_server.py .
+EXPOSE 8080
+CMD ["python3", "webhook_server.py"]
+EOF
+
+# Build custom webhook receiver image
+docker build -t webhook-receiver:latest ./scripts
+
+cat > docker-compose-notifications.yml << 'EOF'
+version: '3.8'
+
+services:
+  webhook-receiver:
+    image: webhook-receiver:latest
+    container_name: webhook-receiver
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./scripts:/scripts
+    restart: unless-stopped
+
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: mailhog
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    restart: unless-stopped
+EOF
+
+docker-compose -f docker-compose-notifications.yml up -d
+
+echo "Waiting for notification services to start..."
+sleep 10
+
+docker-compose -f docker-compose-notifications.yml ps
+
+# Verify the webhook receiver responds
+curl -s http://localhost:8080/health
+echo ""
+
+# Send a test webhook event
+curl -s -X POST http://localhost:8080/pipeline/test \
+  -H "Content-Type: application/json" \
+  -d '{"status":"test","timestamp":"'"$(date -Iseconds)"'","commit":"manualtest"}'
+echo ""
+
+cat scripts/webhook.log
+Deliverable: The curl health check returns OK, the test POST returns {"status": "received"}, and scripts/webhook.log contains a JSON line recording the test event with path /pipeline/test. This confirms the notification pipeline is ready to receive real pipeline status callbacks.
+
+Task 3: Troubleshoot Failed Jobs Using Monitoring Data
+Subtask 3.1: Create a Pipeline with Intentional Failure Points
+cd ~/woodpecker-monitoring-lab/sample-project
+
+cat > .woodpecker.yml << 'EOF'
+pipeline:
+  prepare:
+    image: alpine:latest
+    commands:
+      - echo "=== Preparation Stage ==="
+      - echo "Timestamp: $(date)"
+      - apk add --no-cache curl jq
+      - echo "Environment prepared successfully"
+
+  lint:
+    image: python:3.9-slim
+    commands:
+      - echo "=== Linting Stage ==="
+      - echo "Timestamp: $(date)"
+      - python -m py_compile app.py
+      - echo "Linting completed successfully"
+
+  test-unit:
+    image: python:3.9-slim
+    commands:
+      - echo "=== Unit Testing Stage ==="
+      - echo "Timestamp: $(date)"
+      - python -c "
+import random, sys
+print('Running test suite...')
+for i in range(5):
+    name = f'test_function_{i+1}'
+    print(f'Running {name}...')
+    if random.random() < 0.2:
+        print(f'FAILED: {name}')
+        sys.exit(1)
+    print(f'PASSED: {name}')
+print('All unit tests passed!')
+"
+
+  security-scan:
+    image: alpine:latest
+    commands:
+      - echo "=== Security Scanning Stage ==="
+      - echo "Timestamp: $(date)"
+      - |
+        echo "Scanning for vulnerabilities..."
+        if [ $((RANDOM % 4)) -eq 0 ]; then
+          echo "CRITICAL: Security vulnerability detected!"
+          echo "CVE-2023-XXXX: High severity vulnerability found"
+          exit 1
+        else
+          echo "Security scan completed - no issues found"
+        fi
+
+  deploy-staging:
+    image: python:3.9-slim
+    commands:
+      - echo "=== Staging Deployment ==="
+      - echo "Timestamp: $(date)"
+      - python app.py
+      - echo "Staging deployment completed"
+    when:
+      branch: main
+
+  notify-success:
+    image: alpine:latest
+    commands:
+      - echo "=== Success Notification ==="
+      - apk add --no-cache curl
+      - |
+        curl -X POST http://webhook-receiver:8080/pipeline/success \
+          -H "Content-Type: application/json" \
+          -d "{\"status\":\"success\",\"timestamp\":\"$(date -Iseconds)\",\"commit\":\"${CI_COMMIT_SHA}\"}" || true
+    when:
+      status: success
+
+  notify-failure:
+    image: alpine:latest
+    commands:
+      - echo "=== Failure Notification ==="
+      - apk add --no-cache curl
+      - |
+        curl -X POST http://webhook-receiver:8080/pipeline/failure \
+          -H "Content-Type: application/json" \
+          -d "{\"status\":\"failure\",\"timestamp\":\"$(date -Iseconds)\",\"commit\":\"${CI_COMMIT_SHA}\"}" || true
+    when:
+      status: failure
+EOF
+
+git add .woodpecker.yml
+git commit -m "Add complex pipeline with monitoring and potential failures"
+
+echo "Complex pipeline created with intentional failure points"
+Deliverable: .woodpecker.yml contains seven pipeline steps (prepare, lint, test-unit, security-scan, deploy-staging, notify-success, notify-failure) and the commit is recorded in git log --oneline.
+
+Subtask 3.2: Trigger, Monitor, and Analyze Pipeline Runs
+First, create a script that triggers several pipeline runs by committing small changes:
+
+cd ~/woodpecker-monitoring-lab
+
+cat > scripts/trigger_pipelines.sh << 'EOF'
+#!/bin/bash
+
+echo "=== Pipeline Execution and Monitoring Script ==="
+
+PROJECT_DIR="$HOME/woodpecker-monitoring-lab/sample-project"
+LOG_DIR="$HOME/woodpecker-monitoring-lab/logs"
+
+mkdir -p "$LOG_DIR"
+
+trigger_pipeline() {
+    local run_number=$1
+    echo "--- Triggering Pipeline Run #$run_number ---"
+
+    cd "$PROJECT_DIR"
+    echo "# Pipeline run $run_number - $(date)" >> README.md
+    git add README.md
+    git commit -m "Trigger pipeline run #$run_number"
+
+    echo "$(date -Iseconds): Pipeline run #$run_number triggered" >> "$LOG_DIR/pipeline_triggers.log"
+    echo "Pipeline run #$run_number triggered successfully"
+    echo ""
+}
+
+monitor_pipelines() {
+    echo "=== Monitoring Pipeline Execution ==="
+
+    echo "Active Woodpecker containers:"
+    docker ps --filter "name=woodpecker" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+    echo ""
+
+    if [ -f "$HOME/woodpecker-monitoring-lab/scripts/webhook.log" ]; then
+        echo "Recent webhook notifications:"
+        tail -n 10 "$HOME/woodpecker-monitoring-lab/scripts/webhook.log" | \
+            jq -r '.timestamp + " - " + (.data.status // "unknown")'
+        echo ""
+    fi
+
+    echo "System resource usage:"
+    echo "CPU: $(top -bn1 | grep "Cpu(s)" | awk '{print $2}' | cut -d'%' -f1)% used"
+    echo "Memory: $(free | grep Mem | awk '{printf("%.1f%% used\n", $3/$2 * 100.0)}')"
+    echo "Disk: $(df -h / | awk 'NR==2{printf "%s used\n", $5}')"
+    echo ""
+}
+
+echo "Starting pipeline monitoring demonstration..."
+echo ""
+
+for i in 1 2 3 4 5; do
+    trigger_pipeline $i
+    sleep 5
+done
+
+echo "All pipeline runs triggered. Monitoring execution..."
+echo ""
+
+for i in 1 2 3; do
+    monitor_pipelines
+    sleep 15
+done
+
+echo "Pipeline monitoring demonstration completed!"
+EOF
+
+chmod +x scripts/trigger_pipelines.sh
+./scripts/trigger_pipelines.sh | tee logs/monitoring_session.log
+Note that in this lab environment there is no Git server or webhook integration wired to Woodpecker, so pushes to the local repository will not automatically start a build in the Woodpecker UI. This is expected. The important monitoring skill being practiced here is the collection and correlation of logs, container status, and system metrics around each "release" event, exactly as you would do against a real, connected Git remote. To see an actual pipeline execute end to end, you can trigger a manual build from the Woodpecker web UI at http://localhost:8000 once a repository has been added under Repositories > Add Repository.
+
+Next, build the troubleshooting analysis script referenced by the monitoring workflow. This script inspects container logs and webhook history to produce a consolidated failure report:
+
+cat > scripts/analyze_failures.sh << 'EOF'
+#!/bin/bash
+
+echo "=== Pipeline Failure Analysis Script ==="
+echo "Analyzing failed pipelines and generating troubleshooting report..."
+
+LOG_DIR="$HOME/woodpecker-monitoring-lab/logs"
+REPORT_DIR="$HOME/woodpecker-monitoring-lab/reports"
+WEBHOOK_LOG="$HOME/woodpecker-monitoring-lab/scripts/webhook.log"
+
+mkdir -p "$REPORT_DIR"
+
+analyze_docker_logs() {
+    echo "--- Analyzing Docker Container Logs ---"
+
+    echo "Woodpecker Server Logs (last 50 lines):"
+    docker logs --tail 50 woodpecker-server 2>&1 | \
+        grep -Ei "(error|fail)" || echo "No errors found in server logs"
+    echo ""
+
+    echo "Woodpecker Agent Logs (last 50 lines):"
+    docker logs --tail 50 woodpecker-agent 2>&1 | \
+        grep -Ei "(error|fail)" || echo "No errors found in agent logs"
+    echo ""
+}
+
+analyze_webhook_logs() {
+    echo "--- Analyzing Webhook Notifications ---"
+
+    if [ -f "$WEBHOOK_LOG" ]; then
+        local total_events
+        total_events=$(wc -l < "$WEBHOOK_LOG")
+        echo "Total webhook events recorded: $total_events"
+
+        local success_count
+        local failure_count
+        success_count=$(grep -c '"status": *"success"' "$WEBHOOK_LOG" || true)
+        failure_count=$(grep -c '"status": *"failure"' "$WEBHOOK_LOG" || true)
+
+        echo "Success notifications: $success_count"
+        echo "Failure notifications: $failure_count"
+        echo ""
+
+        echo "Most recent failure events:"
+        grep '"status": *"failure"' "$WEBHOOK_LOG" | tail -n 5 || echo "No failure events found"
+    else
+        echo "No webhook log found at $WEBHOOK_LOG"
+        echo "Make sure the webhook-receiver container is running and has received events."
+    fi
+    echo ""
+}
+
+generate_report() {
+    local report_file="$REPORT_DIR/failure_analysis_$(date +%Y%m%d_%H%M%S).txt"
+
+    {
+        echo "Woodpecker CI Pipeline Failure Analysis Report"
+        echo "Generated: $(date -Iseconds)"
+        echo "================================================"
+        echo ""
+        analyze_docker_logs
+        analyze_webhook_logs
+        echo "--- Recommended Next Steps ---"
+        echo "1. Cross-reference failure timestamps with docker logs to isolate the failing stage."
+        echo "2. Check the security-scan and test-unit steps first, since they contain randomized failures."
+        echo "3. Re-run the pipeline manually from the Woodpecker UI to confirm the failure is reproducible."
+        echo "4. If failures cluster around resource usage, correlate with node-exporter metrics in Grafana."
+    } > "$report_file"
+
+    echo "Report generated at: $report_file"
+}
+
+analyze_docker_logs
+analyze_webhook_logs
+generate_report
+
+echo "Pipeline failure analysis completed!"
+EOF
+
+chmod +x scripts/analyze_failures.sh
+./scripts/analyze_failures.sh
+Deliverable: Running ./scripts/analyze_failures.sh prints Docker log excerpts for woodpecker-server and woodpecker-agent, prints a webhook event summary (counts of success/failure events pulled from scripts/webhook.log), and writes a timestamped report file into ~/woodpecker-monitoring-lab/reports/. Confirm the deliverable with:
+
+ls -la ~/woodpecker-monitoring-lab/reports/
+cat ~/woodpecker-monitoring-lab/reports/failure_analysis_*.txt
+You should see a report file containing the log analysis, webhook statistics, and a "Recommended Next Steps" section.
+
+Expected Outcomes
+A running Woodpecker CI server and agent alongside a Prometheus/Grafana metrics stack and a custom webhook notification receiver, all managed through separate Docker Compose files
+A sample project with a multi-stage pipeline that includes realistic, randomized failure points for lint, unit test, and security-scan stages
+A repeatable troubleshooting workflow that combines container logs, webhook notification history, and system resource data into a single generated report file
+Conclusion
+In this lab you built a layered monitoring solution around Woodpecker CI, combining a metrics stack (Prometheus, Grafana, and node-exporter), a lightweight custom webhook receiver for pipeline status notifications, and a set of shell and Python scripts that trigger pipeline activity and analyze failures. You saw how a multi-stage pipeline with intentional, randomized failure points can be used to practice correlating container logs, notification history, and system metrics into a single troubleshooting report. These are the same techniques used in production CI/CD environments, just scaled down to a single-node lab. As a next step, consider wiring Woodpecker to a real Git remote so builds trigger automatically, adding Alertmanager rules on top of Prometheus for proactive failure alerts, and building out richer Grafana dashboards that chart pipeline success rate and duration over time.

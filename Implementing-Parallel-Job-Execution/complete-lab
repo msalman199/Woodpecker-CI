@@ -1,0 +1,462 @@
+Lab 9: Implementing Parallel Job Execution in Woodpecker CI
+Objectives
+By the end of this lab, students will be able to:
+
+Understand the concept of parallel job execution in CI/CD pipelines
+Configure Woodpecker CI pipeline definitions to run multiple jobs simultaneously using job groups
+Convert a sequential pipeline into a parallelized pipeline with correct dependency ordering
+Measure and compare the estimated execution time of sequential versus parallel pipelines
+Troubleshoot common parallel execution problems, including race conditions, shared resource conflicts, timing-dependent failures, and dependency cycles
+Prerequisites
+Before starting this lab, students should have:
+
+Basic understanding of CI/CD concepts and pipeline stages
+Familiarity with YAML syntax and configuration files
+Basic Git version control experience
+Comfort working on the Linux command line
+This lab uses Docker to run a local Woodpecker CI server and agent, plus Python 3 with PyYAML for a small analysis script. Install the required tools with:
+
+# Update package lists
+sudo apt update
+
+# Install core tools
+sudo apt install -y curl git python3 python3-pip
+
+# Install Docker Engine (if not already installed)
+curl -fsSL https://get.docker.com -o get-docker.sh
+sudo sh get-docker.sh
+sudo usermod -aG docker $USER
+
+# Apply the docker group membership without logging out
+newgrp docker
+
+# Install Docker Compose plugin (bundled with recent Docker Engine releases)
+docker compose version
+
+# Install PyYAML for the analysis script used later in the lab
+pip3 install --user PyYAML
+Verify Docker is working before continuing:
+
+docker run --rm hello-world
+You should see a message beginning with "Hello from Docker!". If this fails, resolve Docker installation issues before proceeding, since every later task depends on it.
+
+Lab Environment Setup
+This lab runs entirely in an isolated, self-owned practice environment. All services (Woodpecker server, Woodpecker agent, and the sample project) run locally in Docker containers on your lab machine. No external repositories or credentials are required.
+
+Task 1: Stand Up a Local Woodpecker CI Server and Sample Project
+Step 1.1: Launch Woodpecker Server and Agent
+mkdir -p ~/woodpecker-lab
+cd ~/woodpecker-lab
+
+cat > docker-compose.yml << 'EOF'
+services:
+  woodpecker-server:
+    image: woodpeckerci/woodpecker-server:latest
+    ports:
+      - "8000:8000"
+      - "9000:9000"
+    volumes:
+      - woodpecker-server-data:/var/lib/woodpecker/
+    environment:
+      - WOODPECKER_OPEN=true
+      - WOODPECKER_HOST=http://localhost:8000
+      - WOODPECKER_AGENT_SECRET=supersecret
+
+  woodpecker-agent:
+    image: woodpeckerci/woodpecker-agent:latest
+    command: agent
+    restart: always
+    depends_on:
+      - woodpecker-server
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - WOODPECKER_SERVER=woodpecker-server:9000
+      - WOODPECKER_AGENT_SECRET=supersecret
+
+volumes:
+  woodpecker-server-data:
+EOF
+
+docker compose up -d
+sleep 15
+docker compose ps
+Deliverable: docker compose ps shows both woodpecker-server and woodpecker-agent containers with a state of running (or Up). This confirms the local CI engine is available for the rest of the lab, even though we will analyze pipeline files directly rather than trigger them through a connected Git forge.
+
+Step 1.2: Create a Sample Project
+mkdir -p ~/sample-project/src ~/sample-project/tests ~/sample-project/docs
+cd ~/sample-project
+
+cat > src/app.py << 'EOF'
+#!/usr/bin/env python3
+"""Simple demo application."""
+
+def add_numbers(a, b):
+    return a + b
+
+def multiply_numbers(a, b):
+    return a * b
+
+def main():
+    print("Sample Application Running")
+    print(f"Addition result: {add_numbers(5, 3)}")
+    print(f"Multiplication result: {multiply_numbers(4, 6)}")
+
+if __name__ == "__main__":
+    main()
+EOF
+
+cat > tests/test_app.py << 'EOF'
+#!/usr/bin/env python3
+"""Unit tests for the sample application."""
+import sys
+import os
+sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'src'))
+
+from app import add_numbers, multiply_numbers
+
+def test_add_numbers():
+    assert add_numbers(2, 3) == 5
+    assert add_numbers(-1, 1) == 0
+    print("Addition tests passed!")
+
+def test_multiply_numbers():
+    assert multiply_numbers(2, 3) == 6
+    assert multiply_numbers(-1, 1) == -1
+    print("Multiplication tests passed!")
+
+if __name__ == "__main__":
+    test_add_numbers()
+    test_multiply_numbers()
+    print("All tests passed!")
+EOF
+
+cat > docs/README.md << 'EOF'
+# Sample Project
+
+A minimal project used to demonstrate parallel pipeline execution.
+
+Run the app: `python3 src/app.py`
+Run the tests: `python3 tests/test_app.py`
+EOF
+
+cat > Dockerfile << 'EOF'
+FROM python:3.11-slim
+WORKDIR /app
+COPY . .
+CMD ["python3", "src/app.py"]
+EOF
+
+git init -q
+git config user.email "student@example.com"
+git config user.name "Lab Student"
+mkdir -p .woodpecker
+Deliverable: Running python3 tests/test_app.py locally prints Addition tests passed!, Multiplication tests passed!, and All tests passed!. This confirms the sample project itself is correct before we build pipelines around it.
+
+Task 2: Build a Sequential Pipeline, Then Parallelize It
+Step 2.1: Create the Sequential Baseline
+cd ~/sample-project
+
+cat > .woodpecker/sequential.yml << 'EOF'
+steps:
+  lint:
+    image: python:3.11-slim
+    commands:
+      - pip install flake8 --quiet
+      - echo "Running lint..."
+      - flake8 src/ tests/ --max-line-length=88 || true
+
+  test:
+    image: python:3.11-slim
+    commands:
+      - echo "Running unit tests..."
+      - python3 tests/test_app.py
+
+  security:
+    image: python:3.11-slim
+    commands:
+      - echo "Running security scan..."
+      - sleep 10
+      - echo "Security scan completed - no issues found"
+
+  docs:
+    image: python:3.11-slim
+    commands:
+      - echo "Generating documentation..."
+      - sleep 5
+      - mkdir -p build/docs
+      - cp docs/README.md build/docs/
+
+  build:
+    image: python:3.11-slim
+    commands:
+      - echo "Building application artifact..."
+      - sleep 8
+      - echo "Build completed"
+EOF
+Each step above takes roughly the following time: lint about 4s, test about 2s, security 10s, docs 5s, build 8s. Because steps in Woodpecker execute in the order they are declared by default (no depends_on and no shared group), the total sequential runtime is approximately the sum of all steps: about 29 seconds.
+
+Step 2.2: Parallelize the Independent Steps
+In Woodpecker CI, steps that declare the same group name run concurrently on the same agent, and steps that list depends_on wait for those named steps to finish first. lint, test, security, and docs do not depend on each other or on any shared output, so they are safe to run in parallel. build depends on all of them succeeding first.
+
+cat > .woodpecker/parallel.yml << 'EOF'
+steps:
+  lint:
+    image: python:3.11-slim
+    group: validation
+    commands:
+      - pip install flake8 --quiet
+      - echo "Running lint..."
+      - flake8 src/ tests/ --max-line-length=88 || true
+
+  test:
+    image: python:3.11-slim
+    group: validation
+    commands:
+      - echo "Running unit tests..."
+      - python3 tests/test_app.py
+
+  security:
+    image: python:3.11-slim
+    group: validation
+    commands:
+      - echo "Running security scan..."
+      - sleep 10
+      - echo "Security scan completed - no issues found"
+
+  docs:
+    image: python:3.11-slim
+    group: validation
+    commands:
+      - echo "Generating documentation..."
+      - sleep 5
+      - mkdir -p build/docs
+      - cp docs/README.md build/docs/
+
+  build:
+    image: python:3.11-slim
+    commands:
+      - echo "Building application artifact..."
+      - sleep 8
+      - echo "Build completed"
+    depends_on:
+      - lint
+      - test
+      - security
+      - docs
+EOF
+With lint, test, security, and docs sharing the validation group, the agent runs them concurrently. The group's duration is the length of its slowest member (security, 10s), not the sum. build then runs after the group finishes. Estimated total time is approximately 10 + 8 = 18 seconds, versus 29 seconds sequential â�� about a 38 percent reduction.
+
+Deliverable: Two files exist at .woodpecker/sequential.yml and .woodpecker/parallel.yml. Validate both are syntactically correct YAML:
+
+python3 -c "import yaml; yaml.safe_load(open('.woodpecker/sequential.yml')); print('sequential.yml OK')"
+python3 -c "import yaml; yaml.safe_load(open('.woodpecker/parallel.yml')); print('parallel.yml OK')"
+Expected output:
+
+sequential.yml OK
+parallel.yml OK
+Task 3: Analyze, Monitor, and Troubleshoot Parallel Execution
+Step 3.1: Build an Analysis Script
+This script parses both pipeline files, reports which steps are grouped (parallel) versus standalone, lists depends_on relationships, and estimates total run time using the same "max of the group, sum across sequence" logic described above.
+
+cat > compare_pipelines.py << 'EOF'
+#!/usr/bin/env python3
+"""Compare sequential and parallel Woodpecker pipeline definitions."""
+
+import yaml
+import os
+
+# Estimated per-step durations in seconds, based on the sleep values used in this lab
+STEP_TIMES = {
+    "lint": 4,
+    "test": 2,
+    "security": 10,
+    "docs": 5,
+    "build": 8,
+}
+
+
+def load_pipeline(path):
+    with open(path, "r") as f:
+        return yaml.safe_load(f)
+
+
+def analyze(path, label):
+    print(f"\n=== {label} ({path}) ===")
+    config = load_pipeline(path)
+    steps = config.get("steps", {})
+
+    groups = {}
+    ungrouped = []
+    depends = {}
+
+    for name, step in steps.items():
+        if "group" in step:
+            groups.setdefault(step["group"], []).append(name)
+        else:
+            ungrouped.append(name)
+        if "depends_on" in step:
+            depends[name] = step["depends_on"]
+
+    print(f"Total steps: {len(steps)}")
+    if groups:
+        for group_name, members in groups.items():
+            print(f"  Parallel group '{group_name}': {members}")
+    if ungrouped:
+        print(f"  Standalone steps: {ungrouped}")
+    if depends:
+        for step_name, deps in depends.items():
+            print(f"  '{step_name}' depends_on: {deps}")
+
+    # Estimate total runtime: grouped steps run concurrently (take the max),
+    # standalone/dependent steps run in sequence after their dependencies.
+    total_time = 0
+    counted = set()
+    for members in groups.values():
+        group_time = max(STEP_TIMES.get(m, 5) for m in members)
+        total_time += group_time
+        counted.update(members)
+    for name in steps:
+        if name not in counted:
+            total_time += STEP_TIMES.get(name, 5)
+
+    print(f"Estimated total execution time: {total_time} seconds")
+    return total_time
+
+
+def main():
+    seq_time = None
+    par_time = None
+
+    if os.path.exists(".woodpecker/sequential.yml"):
+        seq_time = analyze(".woodpecker/sequential.yml", "Sequential Pipeline")
+    if os.path.exists(".woodpecker/parallel.yml"):
+        par_time = analyze(".woodpecker/parallel.yml", "Parallel Pipeline")
+
+    if seq_time and par_time:
+        saved = seq_time - par_time
+        pct = (saved / seq_time) * 100
+        print(f"\nTime saved by parallelization: {saved} seconds ({pct:.0f}% faster)")
+
+
+if __name__ == "__main__":
+    main()
+EOF
+
+python3 compare_pipelines.py
+Deliverable: The script prints an analysis for both pipelines, including the validation group members, the build step's depends_on list, and a final line similar to:
+
+Time saved by parallelization: 11 seconds (38% faster)
+Exact numbers may vary slightly depending on how STEP_TIMES estimates are read, but the parallel pipeline must report a lower total time than the sequential one.
+
+Step 3.2: Troubleshooting Parallel Execution
+Parallel execution introduces failure modes that do not exist in strictly sequential pipelines. Work through each scenario below on your own machine to recognize the symptoms.
+
+Issue 1: Shared resource conflicts. Add a second step to the validation group that also writes to build/docs (the same path docs uses). Run both steps and observe that they may overwrite each other's output non-deterministically, because both containers can write to the same mounted workspace path at the same time. Diagnostic hint: if a file's contents differ between runs with no source code changes, suspect two parallel steps writing to the same path instead of using distinct output directories or artifact names per step.
+
+Issue 2: Timing-dependent (flaky) failures. In parallel.yml, temporarily change security's sleep 10 to sleep 1. Because build depends on the whole validation group finishing, a step that finishes "too fast" is not itself a bug, but a step that starts too slowly (for example, a slow image pull) can make it look like build started before validation truly completed if depends_on were missing. Diagnostic hint: if a downstream step occasionally uses stale or missing artifacts from an upstream step, check whether depends_on is actually declared, rather than assuming shared group membership alone enforces ordering. Only depends_on enforces ordering between groups; group only controls concurrency within a group.
+
+Issue 3: Dependency cycles. Edit a scratch copy of parallel.yml so that lint has depends_on: [build] while build still has depends_on: [lint, test, security, docs]. Attempt to validate it:
+
+cp .woodpecker/parallel.yml /tmp/cyclic.yml
+python3 - << 'PYEOF'
+import yaml
+
+with open("/tmp/cyclic.yml") as f:
+    config = yaml.safe_load(f)
+
+config["steps"]["lint"]["depends_on"] = ["build"]
+
+with open("/tmp/cyclic.yml", "w") as f:
+    yaml.safe_dump(config, f, sort_keys=False)
+
+print("Cyclic dependency written to /tmp/cyclic.yml")
+PYEOF
+
+cat /tmp/cyclic.yml
+Inspect the resulting file: build depends on lint, and lint now depends on build. This is a circular reference. A real Woodpecker agent will refuse to schedule such a pipeline because it cannot resolve a valid execution order. Diagnostic hint: whenever a pipeline hangs at startup or is rejected before any step runs, draw the depends_on relationships as a directed graph by hand and check for a cycle before assuming the CI server itself is broken.
+
+Deliverable: A short written note (3-5 sentences, saved to troubleshooting_notes.md) describing what you observed for each of the three issues above.
+
+cat > troubleshooting_notes.md << 'EOF'
+# Parallel Execution Troubleshooting Notes
+
+1. Shared resource conflict: When two parallel steps wrote to the same build/docs path,
+   the final file contents depended on which container happened to finish writing last,
+   which is non-deterministic across runs.
+
+2. Timing dependency: Group membership alone only controls concurrency, not ordering.
+   The build step only safely waits for validation because of the explicit depends_on
+   list, not because it is in a different group.
+
+3. Dependency cycle: Making lint depend on build while build depends on lint created a
+   circular reference with no valid starting step. This would be rejected by the agent
+   before any container runs, rather than failing partway through execution.
+EOF
+
+cat troubleshooting_notes.md
+Task 4: Live Dashboard Script
+Step 4.1: Build a One-Shot Status Dashboard
+Rather than a looping dashboard (which is hard to grade non-interactively), build a single-pass status report that prints service health, pipeline file validity, and the time-savings summary in one run.
+
+cd ~/sample-project
+
+cat > pipeline_dashboard.sh << 'EOF'
+#!/bin/bash
+set -e
+
+GREEN='\033[0;32m'
+RED='\033[0;31m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
+
+echo -e "${YELLOW}=== Woodpecker CI Pipeline Dashboard ===${NC}"
+echo "Generated: $(date)"
+echo ""
+
+echo -e "${YELLOW}--- Service Status ---${NC}"
+cd ~/woodpecker-lab
+if docker compose ps | grep -q "running"; then
+    echo -e "${GREEN}Woodpecker services are running${NC}"
+else
+    echo -e "${RED}Woodpecker services are not running${NC}"
+    echo "Run: cd ~/woodpecker-lab && docker compose up -d"
+fi
+docker compose ps
+echo ""
+
+cd ~/sample-project
+echo -e "${YELLOW}--- Pipeline Configuration Validity ---${NC}"
+for f in .woodpecker/sequential.yml .woodpecker/parallel.yml; do
+    if [ -f "$f" ]; then
+        if python3 -c "import yaml; yaml.safe_load(open('$f'))" 2>/dev/null; then
+            echo -e "${GREEN}Valid:${NC} $f"
+        else
+            echo -e "${RED}Invalid YAML:${NC} $f"
+        fi
+    else
+        echo -e "${RED}Missing:${NC} $f"
+    fi
+done
+echo ""
+
+echo -e "${YELLOW}--- Execution Time Comparison ---${NC}"
+python3 compare_pipelines.py
+echo ""
+
+echo -e "${GREEN}Dashboard report complete.${NC}"
+EOF
+
+chmod +x pipeline_dashboard.sh
+./pipeline_dashboard.sh
+Deliverable: Running ./pipeline_dashboard.sh prints, in order: Docker Compose service status, a validity check for both pipeline YAML files (Valid: for each), and the same time-savings analysis from Task 3, ending with Dashboard report complete.
+
+Expected Outcomes
+Two working Woodpecker pipeline definitions exist: a sequential baseline and a parallelized version using group and depends_on, both validated as correct YAML.
+A Python analysis script correctly reports parallel groupings, dependencies, and an estimated time savings of roughly 35-40 percent from parallelization.
+Written notes exist describing three concrete parallel-execution failure modes: shared resource conflicts, ordering issues from missing depends_on, and a circular dependency.
+Troubleshooting
+Symptom: docker compose up -d fails with a permission denied error on /var/run/docker.sock. Diagnostic hint: your shell session has not picked up the new docker group membership; try newgrp docker or log out and back in, then re-run docker compose ps.
+Symptom: compare_pipelines.py raises ModuleNotFoundError: No module named 'yaml'. Diagnostic hint: PyYAML was installed with --user but your shell's PATH/PYTHONPATH does not include the user site-packages directory; verify with python3 -m pip show PyYAML and reinstall with pip3 install PyYAML in the same environment you use to run the script.
+Conclusion
+In this lab, you built a small but complete Woodpecker CI environment and used it to compare sequential and parallel pipeline execution on a real sample project. You learned that Woodpecker parallelizes steps sharing the same group while depends_on is the only mechanism that enforces ordering between groups, and you quantified the performance benefit of parallelization with a script that estimated roughly a 35-40 percent reduction in total run time. You also worked through three realistic failure modes in parallel pipelines: shared resource conflicts from concurrent writes, ordering bugs caused by relying on grouping instead of explicit dependencies, and circular dependency references that prevent a pipeline from being scheduled at all. These skills transfer directly to production CI/CD work, where correctly identifying independent jobs and explicitly declaring dependencies is what makes parallelization both fast and safe.
