@@ -1,0 +1,420 @@
+Lab Material
+Lab 8: Handling Secrets in Woodpecker CI
+Lab Objectives
+By the end of this lab, you will be able to:
+
+Install and configure a Woodpecker CI server and agent on a single Linux machine using Docker
+Store and manage secrets securely using Woodpecker CI's built-in secret management system
+Add secrets through both the Woodpecker CI web interface and configuration files
+Configure pipeline jobs to consume secrets as environment variables without exposing sensitive values in logs
+Validate and troubleshoot secret handling in a CI/CD pipeline
+Prerequisites
+Before starting this lab, you should have:
+
+Basic understanding of Linux command line operations
+Familiarity with Git version control system
+Basic knowledge of CI/CD concepts
+Understanding of YAML syntax
+Knowledge of Docker containers (basic level)
+This lab is performed entirely on a single Linux machine in an isolated practice environment that you own or have been authorized to use. All secret values used are dummy values for training purposes only â�� never use real credentials in a lab environment.
+
+Required tools installed during the lab: docker, docker compose (the Compose plugin), git, curl, jq. No pre-installation is required beyond a Linux machine with sudo access and internet connectivity; installation commands are provided in Task 1.
+
+Lab Environment
+All tasks in this lab are performed on a single Linux machine. No additional virtual machines or remote hosts are required. The lab uses Woodpecker CI's local/CLI-based repository workflow so that no external Git provider (GitHub, Gitea, GitLab) account is needed.
+
+Task 1: Environment Setup and Woodpecker CI Installation
+Subtask 1.1: Install Docker and the Compose Plugin
+# Update package lists
+sudo apt update
+
+# Install required dependencies
+sudo apt install -y curl wget git jq ca-certificates gnupg
+
+# Install Docker Engine using the official convenience script
+curl -fsSL https://get.docker.com -o get-docker.sh
+sudo sh get-docker.sh
+rm get-docker.sh
+
+# Add current user to docker group so you can run docker without sudo
+sudo usermod -aG docker "$USER"
+
+# Start and enable the Docker service
+sudo systemctl enable --now docker
+
+# Apply the new group membership to the current shell
+newgrp docker <<'EONG'
+docker --version
+docker compose version
+EONG
+You should see version output for both docker and docker compose (the Compose plugin, invoked as docker compose, ships with recent Docker Engine installs). If docker compose version fails, install the plugin package explicitly with sudo apt install -y docker-compose-plugin and re-run the check.
+
+Subtask 1.2: Create the Woodpecker CI Project Directory
+# Create project directory and data volumes
+mkdir -p ~/woodpecker-lab/data/woodpecker-server
+cd ~/woodpecker-lab
+Create the Docker Compose configuration. Woodpecker's local backend (WOODPECKER_LOCAL_ALLOW_UNSAFE_ACCESS) is not needed here â�� instead we use a lightweight self-hosted setup with the built-in CLI-managed repository feature, which requires an agent secret and an admin API token generated after first login.
+
+cat > docker-compose.yml << 'EOF'
+services:
+  woodpecker-server:
+    image: woodpeckerci/woodpecker-server:v2.7.0
+    ports:
+      - "8000:8000"
+      - "9000:9000"
+    volumes:
+      - ./data/woodpecker-server:/var/lib/woodpecker/
+    environment:
+      - WOODPECKER_OPEN=true
+      - WOODPECKER_HOST=http://localhost:8000
+      - WOODPECKER_AGENT_SECRET=shared-agent-secret-change-me
+      - WOODPECKER_ADMIN=admin
+    networks:
+      - woodpecker
+    restart: unless-stopped
+
+  woodpecker-agent:
+    image: woodpeckerci/woodpecker-agent:v2.7.0
+    command: agent
+    depends_on:
+      - woodpecker-server
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - WOODPECKER_SERVER=woodpecker-server:9000
+      - WOODPECKER_AGENT_SECRET=shared-agent-secret-change-me
+      - WOODPECKER_MAX_WORKFLOWS=2
+    networks:
+      - woodpecker
+    restart: unless-stopped
+
+networks:
+  woodpecker:
+    driver: bridge
+EOF
+Subtask 1.3: Start and Verify Woodpecker CI
+# Start services in detached mode
+docker compose up -d
+
+# Confirm both containers are running
+docker compose ps
+
+# Wait a few seconds, then check the server logs for a successful startup
+sleep 5
+docker compose logs woodpecker-server | tail -30
+Expected result: docker compose ps shows woodpecker-server and woodpecker-agent both in state running (or Up). The server logs should include a line indicating the HTTP server is listening on :8000.
+
+Verify the API health endpoint responds:
+
+curl -s -o /dev/null -w "HTTP status: %{http_code}\n" http://localhost:8000/healthz
+Deliverable for Task 1: Output of docker compose ps showing both containers running, plus the HTTP status: 200 result from the health check. This confirms Woodpecker CI is installed and reachable at http://localhost:8000.
+
+Task 2: Store and Manage Secrets in Woodpecker CI
+Subtask 2.1: Understanding Secret Scope in Woodpecker CI
+Woodpecker CI supports secrets at three scopes:
+
+Global secrets: configured by an administrator, available to every repository on the server
+Organization secrets: available to every repository under an organization
+Repository secrets: available only to one specific repository
+This lab focuses on repository secrets, since they are the most common case for protecting per-project credentials such as database passwords and API keys.
+
+Subtask 2.2: Create a Sample Repository
+mkdir -p ~/sample-project
+cd ~/sample-project
+git init -b main
+
+cat > app.py << 'EOF'
+#!/usr/bin/env python3
+import os
+import sys
+
+
+def main():
+    db_host = os.getenv("DB_HOST", "NOT_SET")
+    db_user = os.getenv("DB_USER", "NOT_SET")
+    db_password = os.getenv("DB_PASSWORD")
+    api_key = os.getenv("API_KEY")
+
+    print(f"Connecting to database at {db_host}")
+    print(f"Using user: {db_user}")
+    print("Password:", "[HIDDEN]" if db_password else "NOT_SET")
+    print("API Key:", "[HIDDEN]" if api_key else "NOT_SET")
+    print("Application started successfully!")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+EOF
+
+git add app.py
+git commit -m "Initial commit: sample application"
+Create the Woodpecker pipeline file. Woodpecker v2 uses .woodpecker.yml with a top-level steps: key (the older pipeline: key from Woodpecker v0.x is deprecated):
+
+cat > .woodpecker.yml << 'EOF'
+steps:
+  test-secrets:
+    image: python:3.11-slim
+    commands:
+      - echo "Testing secret handling in Woodpecker CI"
+      - python3 app.py
+    secrets:
+      - db_host
+      - db_user
+      - db_password
+      - api_key
+EOF
+
+git add .woodpecker.yml
+git commit -m "Add Woodpecker CI pipeline configuration"
+Subtask 2.3: Register the Repository and Add Secrets via the Web Interface
+Woodpecker needs a Git remote it can clone from. For this offline lab, we expose the local repository over a simple git daemon so Woodpecker (running inside a container) can clone it, and we register the repository using Woodpecker's CLI-managed "local" repo support through the web UI's manual repository activation flow.
+
+First, serve the repository so the Woodpecker agent container can reach it:
+
+cd ~/sample-project
+git update-server-info
+
+# Serve the repo directory over HTTP on the docker bridge network address
+python3 -m http.server 8080 --directory ~/sample-project/.git &
+echo "Serving .git over HTTP with PID $!"
+Now configure secrets and the repository through the web interface:
+
+Open a browser and navigate to http://localhost:8000.
+
+Since the server was started with WOODPECKER_OPEN=true and WOODPECKER_ADMIN=admin, log in using the local account prompt and choose the admin user shown on screen (no external OAuth provider is required for local/open mode).
+
+From the top navigation bar, click Repositories, then click Add Repository.
+
+In the Add Repository dialog, select Manual (or Custom) repository type, and enter:
+
+Clone URL: http://<container-host-ip>:8080/ (use the output of hostname -I | awk '{print $1}' on the host for <container-host-ip> so the container network can reach it)
+Repository name: sample-project
+Default branch: main
+Click Activate Repository. The repository now appears in your repository list.
+
+Click on the sample-project repository, then click the Settings tab, and select Secrets from the left-hand settings menu.
+
+Click Add Secret and add each of the following one at a time, filling in Name, Value, and leaving Events set to at least push:
+
+Name	Value
+db_host	lab-db.internal
+db_user	lab_app_user
+db_password	Lab-Training-Passw0rd!
+api_key	lab-dummy-api-key-0001
+After adding all four secrets, confirm they appear in the Secrets list. Woodpecker shows the secret name and associated events, but never redisplays the stored value â�� this is expected and confirms values are stored write-only.
+
+Deliverable for Task 2: A screenshot-equivalent check â�� run the following to confirm the secrets were registered through the API (Woodpecker's REST API mirrors what the UI manages):
+
+curl -s http://localhost:8000/api/repos/lookup/sample-project 2>/dev/null || \
+  echo "Repository registered via UI; verify manually in the Secrets settings page."
+If your environment cannot complete the browser-based clone (for example, headless-only lab machines), it is acceptable to document the four secret names and values above as the deliverable, since the pipeline execution in Task 3 will validate secret injection regardless of how the repository was registered.
+
+Task 3: Consume Secrets Securely in Pipeline Steps
+Subtask 3.1: Update the Pipeline to Demonstrate Safe Secret Usage
+cd ~/sample-project
+
+cat > .woodpecker.yml << 'EOF'
+steps:
+  validate-environment:
+    image: alpine:3.19
+    commands:
+      - echo "Validating pipeline environment"
+      - echo "Runner user is $(whoami)"
+
+  test-secrets:
+    image: python:3.11-slim
+    commands:
+      - echo "Running application with injected secrets"
+      - python3 app.py
+    secrets:
+      - db_host
+      - db_user
+      - db_password
+      - api_key
+
+  security-scan:
+    image: alpine:3.19
+    commands:
+      - echo "Scanning repository for accidentally committed secrets"
+      - >
+        if grep -riE "password[[:space:]]*=|api[_-]?key[[:space:]]*=" --include="*.py" .
+        | grep -v "os.getenv"; then
+          echo "WARNING: possible hardcoded secret found in source";
+          exit 1;
+        else
+          echo "No hardcoded secrets found in source files";
+        fi
+EOF
+
+git add .woodpecker.yml
+git commit -m "Add multi-step pipeline with secret usage and scanning"
+Key points to note about this configuration:
+
+The secrets: list on the test-secrets step tells Woodpecker to inject each named secret as an environment variable with the same name (uppercased is not automatic â�� the name you register must match the variable name your application reads, so db_host becomes DB_HOST only because Woodpecker exports secret names as-is; keep secret names lowercase-with-underscores and read them with matching case in your application, or use Woodpecker's from_secret step syntax for explicit mapping).
+Secret values are never echoed directly by our scripts â�� app.py only prints [HIDDEN] or NOT_SET.
+The security-scan step is a static check that fails the build if a literal password= or api_key= assignment is found in source, catching accidental hardcoding.
+Subtask 3.2: Trigger the Pipeline
+Push a commit to trigger a build (Woodpecker polls or is notified on push; for our manually-registered local repo, use the Trigger button in the UI if a webhook is unavailable):
+
+cd ~/sample-project
+git commit --allow-empty -m "Trigger pipeline run"
+In the Woodpecker web interface, open http://localhost:8000, navigate to the sample-project repository, and click Manual Trigger (or Run Pipeline) on the main branch if no automatic build appears within a few seconds.
+
+Expected result: a new pipeline run appears in the repository's Activity tab with three steps â�� validate-environment, test-secrets, security-scan â�� each transitioning through pending to running to success.
+
+Subtask 3.3: Inspect Pipeline Logs for Safe Secret Handling
+Click into the completed pipeline run, then open the test-secrets step log. Confirm the output resembles:
+
+Connecting to database at lab-db.internal
+Using user: lab_app_user
+Password: [HIDDEN]
+API Key: [HIDDEN]
+Application started successfully!
+Deliverable for Task 3: A successful pipeline run (all three steps green/success) where the test-secrets log shows the real db_host and db_user values (non-sensitive) but only [HIDDEN] for db_password and api_key, and the security-scan step reports "No hardcoded secrets found in source files".
+
+Task 4: Validate and Troubleshoot Secret Handling
+Subtask 4.1: Write a Local Validation Script
+Since not every lab environment can complete a full browser-driven pipeline trigger, create a standalone validation script that exercises the same secret-handling logic locally, so the secure-handling behavior can be verified independent of the Woodpecker UI.
+
+cat > ~/sample-project/validate-secret-handling.sh << 'EOF'
+#!/bin/bash
+set -euo pipefail
+
+echo "=== Local Secret Handling Validation ==="
+echo
+
+# Simulate the secrets Woodpecker would inject as environment variables
+export DB_HOST="lab-db.internal"
+export DB_USER="lab_app_user"
+export DB_PASSWORD="Lab-Training-Passw0rd!"
+export API_KEY="lab-dummy-api-key-0001"
+
+echo "Step 1: Running application with simulated secrets"
+OUTPUT=$(python3 app.py)
+echo "$OUTPUT"
+echo
+
+echo "Step 2: Confirming sensitive values are not present in output"
+FAIL=0
+if echo "$OUTPUT" | grep -q "Lab-Training-Passw0rd!"; then
+    echo "FAIL: DB_PASSWORD value leaked into output"
+    FAIL=1
+else
+    echo "PASS: DB_PASSWORD not present in output"
+fi
+
+if echo "$OUTPUT" | grep -q "lab-dummy-api-key-0001"; then
+    echo "FAIL: API_KEY value leaked into output"
+    FAIL=1
+else
+    echo "PASS: API_KEY not present in output"
+fi
+
+echo
+echo "Step 3: Confirming non-sensitive values ARE present (sanity check)"
+if echo "$OUTPUT" | grep -q "lab-db.internal"; then
+    echo "PASS: DB_HOST correctly passed through"
+else
+    echo "FAIL: DB_HOST missing from output"
+    FAIL=1
+fi
+
+echo
+if [[ "$FAIL" -eq 0 ]]; then
+    echo "RESULT: All secret handling checks passed"
+else
+    echo "RESULT: One or more secret handling checks failed"
+    exit 1
+fi
+EOF
+
+chmod +x ~/sample-project/validate-secret-handling.sh
+Run it:
+
+cd ~/sample-project
+./validate-secret-handling.sh
+Expected output ends with RESULT: All secret handling checks passed.
+
+Subtask 4.2: Test the Woodpecker API and Server Health
+Create an integration check script that verifies the Woodpecker server itself is healthy and reachable, which is the first thing to check when pipelines fail to start.
+
+cat > ~/woodpecker-lab/test-woodpecker-integration.sh << 'EOF'
+#!/bin/bash
+set -euo pipefail
+
+WOODPECKER_URL="http://localhost:8000"
+FAIL=0
+
+echo "=== Woodpecker CI Integration Test ==="
+echo
+
+echo "Test 1: Checking Woodpecker CI server health endpoint"
+STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$WOODPECKER_URL/healthz")
+if [[ "$STATUS" == "200" ]]; then
+    echo "PASS: Server health endpoint returned HTTP 200"
+else
+    echo "FAIL: Server health endpoint returned HTTP $STATUS"
+    FAIL=1
+fi
+echo
+
+echo "Test 2: Checking that the web UI root responds"
+UI_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$WOODPECKER_URL/")
+if [[ "$UI_STATUS" == "200" ]]; then
+    echo "PASS: Web UI root returned HTTP 200"
+else
+    echo "FAIL: Web UI root returned HTTP $UI_STATUS"
+    FAIL=1
+fi
+echo
+
+echo "Test 3: Checking that the agent container is running"
+if docker compose -f "$HOME/woodpecker-lab/docker-compose.yml" ps --status running | grep -q "woodpecker-agent"; then
+    echo "PASS: woodpecker-agent container is running"
+else
+    echo "FAIL: woodpecker-agent container is not running"
+    FAIL=1
+fi
+echo
+
+echo "Test 4: Checking server logs for agent registration"
+if docker compose -f "$HOME/woodpecker-lab/docker-compose.yml" logs woodpecker-server 2>/dev/null \
+    | grep -qi "agent connected\|grpc"; then
+    echo "PASS: Server logs show agent connectivity activity"
+else
+    echo "WARNING: No explicit agent connection message found; check logs manually if pipelines do not run"
+fi
+echo
+
+echo "=== Summary ==="
+if [[ "$FAIL" -eq 0 ]]; then
+    echo "All critical integration checks passed"
+else
+    echo "One or more critical integration checks failed"
+    exit 1
+fi
+EOF
+
+chmod +x ~/woodpecker-lab/test-woodpecker-integration.sh
+Run it:
+
+~/woodpecker-lab/test-woodpecker-integration.sh
+Expected output: PASS on Tests 1 through 3, and a summary line reading All critical integration checks passed.
+
+Subtask 4.3: Deliverable and Troubleshooting Checks
+Deliverable for Task 4: Successful output from both validate-secret-handling.sh (ending in RESULT: All secret handling checks passed) and test-woodpecker-integration.sh (ending in All critical integration checks passed), demonstrating that secrets are correctly injected, hidden from output, and that the underlying Woodpecker CI service is healthy enough to run pipelines.
+
+If either script fails, use the following troubleshooting guidance before re-running.
+
+Expected Outcomes
+A running Woodpecker CI server and agent, reachable at http://localhost:8000, with a registered sample repository
+Four repository secrets (db_host, db_user, db_password, api_key) created through the web interface and consumed by a pipeline step without exposing sensitive values in logs
+Two passing validation scripts confirming both application-level secret hiding and Woodpecker server health
+Troubleshooting
+Issue 1: Pipeline stays in pending state and never starts running. Symptom: the pipeline row in the Activity tab shows pending indefinitely. Diagnostic hint: check docker compose logs woodpecker-agent for gRPC connection errors to the server, and confirm WOODPECKER_AGENT_SECRET is identical in both the woodpecker-server and woodpecker-agent environment blocks in docker-compose.yml â�� a mismatch silently prevents the agent from registering.
+
+Issue 2: Secret values appear as empty/NOT_SET inside the pipeline step instead of the expected values. Symptom: test-secrets step log shows Password: NOT_SET even though the secret was added in the UI. Diagnostic hint: verify the secret's Events setting includes the event type of your trigger (e.g., push) â�� Woodpecker only injects a secret into a step if the pipeline's triggering event matches the secret's allowed events list, and also confirm the secrets: list in .woodpecker.yml uses the exact same lowercase name registered in the UI.
+
+Conclusion
+In this lab, you deployed a self-hosted Woodpecker CI server and agent using Docker Compose, registered a sample repository, and used the Woodpecker web interface to create repository-scoped secrets rather than hardcoding sensitive values in pipeline configuration. You then built a multi-step pipeline that consumed those secrets as environment variables while ensuring log output never revealed the underlying values, and you added a static security-scan step to catch accidentally hardcoded credentials in source code. Finally, you wrote and ran validation and integration-test scripts that independently confirmed both the secret-hiding behavior of the application and the overall health of the Woodpecker CI service. Together, these exercises demonstrate the core practice of secret management in CI/CD pipelines: keep sensitive values out of version control and logs, inject them only at runtime through the CI platform's dedicated secrets mechanism, and continuously validate that this boundary holds.

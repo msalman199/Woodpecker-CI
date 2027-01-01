@@ -1,0 +1,23 @@
+Woodpecker CI Pipeline Failure Analysis Report
+Generated: 2026-12-31T03:49:09+00:00
+================================================
+
+--- Analyzing Docker Container Logs ---
+Woodpecker Server Logs (last 50 lines):
+No errors found in server logs
+
+Woodpecker Agent Logs (last 50 lines):
+No errors found in agent logs
+
+--- Analyzing Webhook Notifications ---
+Total webhook events recorded: 1
+Success notifications: 0
+Failure notifications: 0
+
+Most recent failure events:
+
+--- Recommended Next Steps ---
+1. Cross-reference failure timestamps with docker logs to isolate the failing stage.
+2. Check the security-scan and test-unit steps first, since they contain randomized failures.
+3. Re-run the pipeline manually from the Woodpecker UI to confirm the failure is reproducible.
+4. If failures cluster around resource usage, correlate with node-exporter metrics in Grafana.

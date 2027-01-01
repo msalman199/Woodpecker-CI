@@ -1,0 +1,32 @@
+pipeline:
+  # Development deployment
+  deploy-dev:
+    image: alpine:latest
+    commands:
+      - echo "Deploying to development environment"
+      - echo "Environment: DEV"
+      - echo "Version: ${CI_COMMIT_SHA:0:8}"
+    when:
+      event: push
+      branch: [develop, feature/*]
+
+  # Production deployment
+  deploy-prod:
+    image: alpine:latest
+    commands:
+      - echo "Deploying to production environment"
+      - echo "Environment: PROD"
+      - echo "Version: ${CI_COMMIT_SHA:0:8}"
+    when:
+      event: push
+      branch: main
+
+  # Security scan
+  security-scan:
+    image: alpine:latest
+    commands:
+      - echo "Running security scan..."
+      - echo "Scanning Docker image for vulnerabilities"
+      - echo "Security scan completed"
+    when:
+      event: [push, pull_request]

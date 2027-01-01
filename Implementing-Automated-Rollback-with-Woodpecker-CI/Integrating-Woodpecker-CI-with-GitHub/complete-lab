@@ -1,0 +1,744 @@
+Lab 4: Integrating Woodpecker CI with GitHub
+Learning Objectives
+By the end of this lab, you will be able to:
+
+Set up and configure Woodpecker CI on a Linux machine
+Integrate Woodpecker CI with a GitHub repository
+Create and configure pipeline files for automated builds
+Trigger CI/CD pipelines automatically on code push events
+Monitor pipeline execution and understand the workflow
+Troubleshoot common integration issues between Woodpecker CI and GitHub
+Prerequisites
+Before starting this lab, you should have:
+
+Basic understanding of Git and GitHub workflows
+Familiarity with Linux command line operations
+Knowledge of YAML syntax and structure
+Understanding of CI/CD concepts and principles
+A GitHub account with repository creation permissions
+Basic knowledge of Docker containers (helpful but not required)
+Lab Environment
+Al Nafi provides Linux-based cloud machines for this lab. Simply click Start Lab to access your dedicated Linux environment. The provided machine is bare metal with no pre-installed tools, so you will install all required software during the lab exercises.
+
+Important Note: All tasks in this lab will be performed on a single Linux machine. No additional virtual machines or remote hosts are required.
+
+Task 1: Setting Up the Environment and Installing Required Tools
+Subtask 1.1: Update System and Install Dependencies
+First, update your Linux system and install the necessary dependencies.
+
+# Update package lists
+sudo apt update && sudo apt upgrade -y
+
+# Install essential tools
+sudo apt install -y curl wget git docker.io docker-compose jq
+
+# Start and enable Docker service
+sudo systemctl start docker
+sudo systemctl enable docker
+
+# Add current user to docker group
+sudo usermod -aG docker $USER
+
+# Apply group changes (logout and login, or use newgrp)
+newgrp docker
+
+# Verify Docker installation
+docker --version
+docker-compose --version
+Subtask 1.2: Install Woodpecker CI Server
+Download and set up Woodpecker CI server using Docker Compose.
+
+# Create a directory for Woodpecker CI
+mkdir -p ~/woodpecker-ci
+cd ~/woodpecker-ci
+
+# Create docker-compose.yml file for Woodpecker CI
+cat > docker-compose.yml << 'EOF'
+version: '3.8'
+
+services:
+  woodpecker-server:
+    image: woodpeckerci/woodpecker-server:latest
+    ports:
+      - "8000:8000"
+      - "9000:9000"
+    volumes:
+      - woodpecker-server-data:/var/lib/woodpecker/
+    environment:
+      - WOODPECKER_OPEN=true
+      - WOODPECKER_HOST=http://localhost:8000
+      - WOODPECKER_GITHUB=true
+      - WOODPECKER_GITHUB_CLIENT=${WOODPECKER_GITHUB_CLIENT}
+      - WOODPECKER_GITHUB_SECRET=${WOODPECKER_GITHUB_SECRET}
+      - WOODPECKER_AGENT_SECRET=your-secret-key-here
+      - WOODPECKER_ADMIN=your-github-username
+
+  woodpecker-agent:
+    image: woodpeckerci/woodpecker-agent:latest
+    command: agent
+    restart: always
+    depends_on:
+      - woodpecker-server
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - WOODPECKER_SERVER=woodpecker-server:9000
+      - WOODPECKER_AGENT_SECRET=your-secret-key-here
+
+volumes:
+  woodpecker-server-data:
+EOF
+Subtask 1.3: Create GitHub OAuth Application
+Before starting Woodpecker CI, you need to create a GitHub OAuth application.
+
+Navigate to GitHub Settings:
+
+Go to GitHub.com and sign in
+Click your profile picture → Settings
+Scroll down to "Developer settings" → "OAuth Apps"
+Click "New OAuth App"
+Configure OAuth Application:
+
+Application name: Woodpecker CI Lab
+Homepage URL: http://localhost:8000
+Authorization callback URL: http://localhost:8000/authorize
+Click "Register application"
+Get Client Credentials:
+
+Copy the Client ID
+Click "Generate a new client secret" and copy the Client Secret
+Keep these values safe for the next step
+Subtask 1.4: Configure Environment Variables
+Create an environment file with your GitHub OAuth credentials.
+
+# Create environment file
+cat > .env << 'EOF'
+WOODPECKER_GITHUB_CLIENT=your-github-client-id-here
+WOODPECKER_GITHUB_SECRET=your-github-client-secret-here
+EOF
+
+# Replace placeholders with actual values
+echo "Please edit the .env file with your GitHub OAuth credentials:"
+echo "WOODPECKER_GITHUB_CLIENT=<your-client-id>"
+echo "WOODPECKER_GITHUB_SECRET=<your-client-secret>"
+
+# Open the file for editing
+nano .env
+Important: Replace the placeholder values with your actual GitHub OAuth Client ID and Client Secret.
+
+Also, update the docker-compose.yml file with your GitHub username:
+
+# Edit docker-compose.yml to add your GitHub username
+sed -i 's/your-github-username/YOUR_ACTUAL_GITHUB_USERNAME/g' docker-compose.yml
+Replace YOUR_ACTUAL_GITHUB_USERNAME with your actual GitHub username.
+
+Task 2: Starting Woodpecker CI and Initial Configuration
+Subtask 2.1: Launch Woodpecker CI Services
+Start the Woodpecker CI server and agent using Docker Compose.
+
+# Start Woodpecker CI services
+docker-compose up -d
+
+# Verify services are running
+docker-compose ps
+
+# Check logs to ensure everything is working
+docker-compose logs woodpecker-server
+docker-compose logs woodpecker-agent
+Subtask 2.2: Access Woodpecker CI Web Interface
+Open Web Browser:
+
+Navigate to http://localhost:8000
+You should see the Woodpecker CI login page
+Authenticate with GitHub:
+
+Click "Login with GitHub"
+Authorize the application when prompted
+You should be redirected back to Woodpecker CI dashboard
+Subtask 2.3: Verify Installation
+Check that Woodpecker CI is properly connected to GitHub.
+
+# Check if services are healthy
+curl -f http://localhost:8000/healthz
+
+# View server logs for any errors
+docker-compose logs -f woodpecker-server
+Task 3: Creating and Configuring a GitHub Repository
+Subtask 3.1: Create a Sample Repository
+Create a new GitHub repository for testing the CI/CD pipeline.
+
+Create Repository on GitHub:
+Go to GitHub.com
+Click the "+" icon → "New repository"
+Repository name: woodpecker-ci-demo
+Description: Demo repository for Woodpecker CI integration
+Make it Public
+Initialize with README
+Click "Create repository"
+Subtask 3.2: Clone Repository Locally
+Clone the repository to your local machine for development.
+
+# Navigate to home directory
+cd ~
+
+# Clone the repository (replace USERNAME with your GitHub username)
+git clone https://github.com/USERNAME/woodpecker-ci-demo.git
+cd woodpecker-ci-demo
+
+# Configure Git if not already done
+git config user.name "Your Name"
+git config user.email "your.email@example.com"
+Subtask 3.3: Create a Simple Application
+Create a basic Node.js application for testing the CI/CD pipeline.
+
+# Create package.json
+cat > package.json << 'EOF'
+{
+  "name": "woodpecker-ci-demo",
+  "version": "1.0.0",
+  "description": "Demo application for Woodpecker CI",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "test": "node test.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  },
+  "devDependencies": {
+    "jest": "^29.0.0"
+  }
+}
+EOF
+
+# Create main application file
+cat > app.js << 'EOF'
+const express = require('express');
+const app = express();
+const port = process.env.PORT || 3000;
+
+app.get('/', (req, res) => {
+  res.json({ 
+    message: 'Hello from Woodpecker CI Demo!',
+    timestamp: new Date().toISOString(),
+    version: '1.0.0'
+  });
+});
+
+app.get('/health', (req, res) => {
+  res.json({ status: 'healthy' });
+});
+
+if (require.main === module) {
+  app.listen(port, () => {
+    console.log(`Server running on port ${port}`);
+  });
+}
+
+module.exports = app;
+EOF
+
+# Create a simple test file
+cat > test.js << 'EOF'
+const app = require('./app');
+const http = require('http');
+
+// Simple test function
+function runTests() {
+  console.log('Running tests...');
+  
+  // Test 1: Check if app exports correctly
+  if (typeof app === 'function') {
+    console.log('✓ App exports correctly');
+  } else {
+    console.log('✗ App export failed');
+    process.exit(1);
+  }
+  
+  // Test 2: Basic functionality test
+  const server = app.listen(0, () => {
+    const port = server.address().port;
+    
+    http.get(`http://localhost:${port}/health`, (res) => {
+      let data = '';
+      res.on('data', chunk => data += chunk);
+      res.on('end', () => {
+        try {
+          const response = JSON.parse(data);
+          if (response.status === 'healthy') {
+            console.log('✓ Health check passed');
+          } else {
+            console.log('✗ Health check failed');
+            process.exit(1);
+          }
+        } catch (error) {
+          console.log('✗ Invalid JSON response');
+          process.exit(1);
+        }
+        
+        server.close(() => {
+          console.log('All tests passed!');
+          process.exit(0);
+        });
+      });
+    }).on('error', (error) => {
+      console.log('✗ HTTP request failed:', error.message);
+      server.close();
+      process.exit(1);
+    });
+  });
+}
+
+runTests();
+EOF
+
+# Create Dockerfile for containerization
+cat > Dockerfile << 'EOF'
+FROM node:18-alpine
+
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm install --only=production
+
+COPY . .
+
+EXPOSE 3000
+
+CMD ["npm", "start"]
+EOF
+Task 4: Linking GitHub Repository to Woodpecker CI
+Subtask 4.1: Create Woodpecker CI Pipeline Configuration
+Create the Woodpecker CI pipeline configuration file.
+
+# Create .woodpecker directory
+mkdir -p .woodpecker
+
+# Create pipeline configuration
+cat > .woodpecker/ci.yml << 'EOF'
+pipeline:
+  # Install dependencies and run tests
+  test:
+    image: node:18-alpine
+    commands:
+      - npm install
+      - npm test
+    when:
+      event: [push, pull_request]
+
+  # Build Docker image
+  build:
+    image: plugins/docker
+    settings:
+      repo: woodpecker-demo
+      tags: 
+        - latest
+        - ${CI_COMMIT_SHA:0:8}
+      dockerfile: Dockerfile
+      dry_run: true  # Set to false when you have a registry
+    when:
+      event: push
+      branch: main
+
+  # Notification step
+  notify:
+    image: alpine:latest
+    commands:
+      - echo "Pipeline completed successfully!"
+      - echo "Commit: ${CI_COMMIT_SHA}"
+      - echo "Branch: ${CI_COMMIT_BRANCH}"
+      - echo "Build Number: ${CI_BUILD_NUMBER}"
+    when:
+      status: [success, failure]
+EOF
+Subtask 4.2: Commit and Push Changes
+Commit all files to the repository and push to GitHub.
+
+# Add all files to git
+git add .
+
+# Commit changes
+git commit -m "Add Woodpecker CI configuration and demo application"
+
+# Push to GitHub
+git push origin main
+Subtask 4.3: Activate Repository in Woodpecker CI
+Access Woodpecker CI Dashboard:
+
+Go to http://localhost:8000
+You should see your repositories listed
+Activate Repository:
+
+Find your woodpecker-ci-demo repository
+Click the toggle switch to activate it
+The repository should now show as "Active"
+Configure Repository Settings (if needed):
+
+Click on the repository name
+Go to "Settings" tab
+Verify that the configuration looks correct
+Task 5: Triggering Pipeline on Code Push
+Subtask 5.1: Make a Code Change
+Create a simple change to trigger the pipeline.
+
+# Modify the application
+cat >> app.js << 'EOF'
+
+// Add a new endpoint
+app.get('/version', (req, res) => {
+  res.json({ 
+    version: '1.0.1',
+    build: process.env.CI_BUILD_NUMBER || 'local'
+  });
+});
+EOF
+
+# Update package.json version
+sed -i 's/"version": "1.0.0"/"version": "1.0.1"/g' package.json
+Subtask 5.2: Commit and Push Changes
+# Add changes
+git add .
+
+# Commit with descriptive message
+git commit -m "Add version endpoint and bump version to 1.0.1"
+
+# Push to trigger pipeline
+git push origin main
+Subtask 5.3: Verify Pipeline Trigger
+Check Woodpecker CI Dashboard:
+
+Refresh the Woodpecker CI web interface
+You should see a new build triggered
+The build should show as "Running" or "Pending"
+Monitor from Command Line:
+
+# Check recent commits
+git log --oneline -5
+
+# Verify the push was successful
+git status
+Task 6: Monitoring the Execution Flow
+Subtask 6.1: Watch Pipeline Execution
+Monitor the pipeline execution in real-time.
+
+Web Interface Monitoring:
+
+Click on the running build in Woodpecker CI
+Watch each step execute in real-time
+Observe the logs for each pipeline step
+Command Line Monitoring:
+
+# Check Docker containers running
+docker ps
+
+# Monitor Woodpecker logs
+docker-compose logs -f woodpecker-server
+
+# In another terminal, monitor agent logs
+docker-compose logs -f woodpecker-agent
+Subtask 6.2: Analyze Pipeline Steps
+Examine each step of the pipeline execution:
+
+Test Step:
+
+Installs Node.js dependencies
+Runs the test suite
+Reports test results
+Build Step:
+
+Creates Docker image
+Tags the image appropriately
+Performs dry run (no actual push)
+Notify Step:
+
+Displays build information
+Shows commit details
+Confirms completion
+Subtask 6.3: Verify Pipeline Success
+Check that the pipeline completed successfully.
+
+# Check if any containers failed
+docker ps -a
+
+# Review final logs
+docker-compose logs woodpecker-server | tail -20
+Task 7: Testing Different Scenarios
+Subtask 7.1: Test Pipeline Failure
+Create a scenario that causes the pipeline to fail.
+
+# Modify test to fail
+cat > test.js << 'EOF'
+const app = require('./app');
+
+function runTests() {
+  console.log('Running tests...');
+  
+  // Intentionally failing test
+  console.log('✗ This test is designed to fail');
+  process.exit(1);
+}
+
+runTests();
+EOF
+
+# Commit and push
+git add test.js
+git commit -m "Add failing test to demonstrate pipeline failure"
+git push origin main
+Subtask 7.2: Monitor Failed Pipeline
+Observe Failure in Dashboard:
+
+Watch the pipeline fail in the web interface
+Note how the failure is displayed
+Check the error logs
+Fix the Test:
+
+# Restore working test
+git checkout HEAD~1 -- test.js
+
+# Commit fix
+git add test.js
+git commit -m "Fix failing test"
+git push origin main
+Subtask 7.3: Test Branch-Based Triggers
+Create a feature branch to test branch-specific behavior.
+
+# Create and switch to feature branch
+git checkout -b feature/new-endpoint
+
+# Add new feature
+cat >> app.js << 'EOF'
+
+app.get('/status', (req, res) => {
+  res.json({ 
+    status: 'running',
+    uptime: process.uptime(),
+    memory: process.memoryUsage()
+  });
+});
+EOF
+
+# Commit and push feature branch
+git add .
+git commit -m "Add status endpoint"
+git push origin feature/new-endpoint
+Observe how Woodpecker CI handles the feature branch differently from the main branch.
+
+Task 8: Advanced Configuration and Customization
+Subtask 8.1: Add Environment-Specific Configuration
+Create different configurations for different environments.
+
+# Switch back to main branch
+git checkout main
+
+# Create environment-specific pipeline
+cat > .woodpecker/deploy.yml << 'EOF'
+pipeline:
+  # Development deployment
+  deploy-dev:
+    image: alpine:latest
+    commands:
+      - echo "Deploying to development environment"
+      - echo "Environment: DEV"
+      - echo "Version: ${CI_COMMIT_SHA:0:8}"
+    when:
+      event: push
+      branch: [develop, feature/*]
+
+  # Production deployment
+  deploy-prod:
+    image: alpine:latest
+    commands:
+      - echo "Deploying to production environment"
+      - echo "Environment: PROD"
+      - echo "Version: ${CI_COMMIT_SHA:0:8}"
+    when:
+      event: push
+      branch: main
+
+  # Security scan
+  security-scan:
+    image: alpine:latest
+    commands:
+      - echo "Running security scan..."
+      - echo "Scanning Docker image for vulnerabilities"
+      - echo "Security scan completed"
+    when:
+      event: [push, pull_request]
+EOF
+Subtask 8.2: Add Pipeline Secrets and Variables
+Configure secrets and environment variables.
+
+Add Secrets via Web Interface:
+
+Go to repository settings in Woodpecker CI
+Add secrets like DATABASE_URL, API_KEY, etc.
+These will be available as environment variables
+Update Pipeline to Use Secrets:
+
+# Update main pipeline to use environment variables
+cat > .woodpecker/ci.yml << 'EOF'
+pipeline:
+  test:
+    image: node:18-alpine
+    environment:
+      - NODE_ENV=test
+      - DATABASE_URL=${DATABASE_URL}
+    commands:
+      - npm install
+      - npm test
+    when:
+      event: [push, pull_request]
+
+  build:
+    image: plugins/docker
+    settings:
+      repo: woodpecker-demo
+      tags: 
+        - latest
+        - ${CI_COMMIT_SHA:0:8}
+      dockerfile: Dockerfile
+      dry_run: true
+    when:
+      event: push
+      branch: main
+
+  notify:
+    image: alpine:latest
+    commands:
+      - echo "Pipeline completed successfully!"
+      - echo "Commit: ${CI_COMMIT_SHA}"
+      - echo "Branch: ${CI_COMMIT_BRANCH}"
+      - echo "Build Number: ${CI_BUILD_NUMBER}"
+      - echo "Environment: ${NODE_ENV}"
+    when:
+      status: [success, failure]
+EOF
+Subtask 8.3: Commit Advanced Configuration
+# Add all new configuration files
+git add .
+
+# Commit changes
+git commit -m "Add advanced pipeline configuration with multiple environments"
+
+# Push to trigger new pipeline
+git push origin main
+Troubleshooting Common Issues
+Issue 1: Woodpecker CI Not Starting
+Symptoms: Services fail to start or are not accessible
+
+Solutions:
+
+# Check Docker service status
+sudo systemctl status docker
+
+# Restart Docker if needed
+sudo systemctl restart docker
+
+# Check for port conflicts
+netstat -tlnp | grep :8000
+
+# Restart Woodpecker CI
+docker-compose down
+docker-compose up -d
+Issue 2: GitHub Integration Not Working
+Symptoms: Cannot authenticate or repositories not showing
+
+Solutions:
+
+# Verify OAuth credentials
+cat .env
+
+# Check server logs for authentication errors
+docker-compose logs woodpecker-server | grep -i github
+
+# Ensure callback URL is correct in GitHub OAuth app
+echo "Callback URL should be: http://localhost:8000/authorize"
+Issue 3: Pipeline Not Triggering
+Symptoms: Code pushes don't trigger builds
+
+Solutions:
+
+# Check webhook configuration
+curl -H "Authorization: token YOUR_GITHUB_TOKEN" \
+     https://api.github.com/repos/USERNAME/woodpecker-ci-demo/hooks
+
+# Verify repository is activated in Woodpecker CI
+# Check agent connectivity
+docker-compose logs woodpecker-agent
+Issue 4: Build Failures
+Symptoms: Pipeline steps fail unexpectedly
+
+Solutions:
+
+# Check pipeline syntax
+cat .woodpecker/ci.yml
+
+# Verify Docker images are accessible
+docker pull node:18-alpine
+
+# Check resource usage
+docker stats
+Verification and Testing
+Final Verification Checklist
+Ensure all components are working correctly:
+
+# 1. Verify Woodpecker CI is running
+curl -f http://localhost:8000/healthz
+
+# 2. Check Docker containers
+docker-compose ps
+
+# 3. Verify repository integration
+echo "Check web interface at http://localhost:8000"
+
+# 4. Test pipeline trigger
+git log --oneline -3
+
+# 5. Verify build artifacts (if any)
+docker images | grep woodpecker-demo
+Performance Monitoring
+Monitor the system performance:
+
+# Check system resources
+free -h
+df -h
+top -bn1 | head -20
+
+# Monitor Docker resource usage
+docker system df
+docker stats --no-stream
+Conclusion
+In this comprehensive lab, you have successfully:
+
+Set up Woodpecker CI: Installed and configured Woodpecker CI server and agent using Docker Compose on a single Linux machine.
+
+Integrated with GitHub: Created OAuth application, configured authentication, and linked your GitHub repository to Woodpecker CI.
+
+Created CI/CD Pipeline: Developed a complete pipeline configuration with multiple steps including testing, building, and notification phases.
+
+Automated Triggers: Configured automatic pipeline execution on code push events, enabling continuous integration workflows.
+
+Monitored Execution: Learned to monitor pipeline execution through both web interface and command-line tools, understanding the complete workflow.
+
+Handled Different Scenarios: Tested various scenarios including successful builds, failed builds, and branch-specific behaviors.
+
+Advanced Configuration: Implemented environment-specific deployments, secrets management, and multi-pipeline configurations.
+
+Why This Matters:
+
+This integration between Woodpecker CI and GitHub provides a powerful, open-source alternative to commercial CI/CD solutions. The skills you've developed enable you to:
+
+Implement automated testing and deployment workflows
+Reduce manual errors in software delivery
+Improve code quality through continuous integration
+Scale development processes efficiently
+Maintain consistent deployment practices across different environments
+Key Takeaways:
+
+Automation: CI/CD pipelines eliminate manual deployment steps and reduce human error
+Visibility: Real-time monitoring provides immediate feedback on code changes
+Flexibility: Open-source tools like Woodpecker CI offer customization without vendor lock-in
+Scalability: The containerized approach allows easy scaling and maintenance
+Integration: Seamless GitHub integration enables developer-friendly workflows
+The knowledge gained from this lab forms the foundation for implementing robust DevOps practices in real-world software development projects, making you proficient in modern continuous integration and deployment methodologies.

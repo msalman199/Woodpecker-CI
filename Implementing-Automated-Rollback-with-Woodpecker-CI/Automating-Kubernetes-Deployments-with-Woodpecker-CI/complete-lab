@@ -1,0 +1,670 @@
+Lab 13: Automating Kubernetes Deployments with Woodpecker CI
+Lab Objectives
+By the end of this lab, students will be able to:
+
+Set up and configure Woodpecker CI on a single Linux machine
+Create a local Kubernetes cluster using kind (Kubernetes in Docker)
+Configure Kubernetes deployment steps in Woodpecker CI pipelines
+Deploy applications to a Kubernetes cluster directly from CI pipelines
+Monitor and verify deployment status through automated processes, including rolling updates
+Prerequisites
+Before starting this lab, students should have:
+
+Basic understanding of Linux command line operations
+Familiarity with Docker containers and basic concepts
+Knowledge of Kubernetes fundamentals (pods, deployments, services)
+Understanding of CI/CD pipeline concepts
+Basic knowledge of YAML configuration files
+Experience with Git version control
+Note: Al Nafi provides Linux-based cloud machines for this lab. Simply click "Start Lab" to access your dedicated Linux environment. The provided machine is bare metal with no pre-installed tools, so all required components (Docker, kubectl, kind, Woodpecker CI) are installed during the lab exercises below. No separate package installation is required before starting.
+
+Task 1: Environment Preparation and Local Kubernetes Cluster
+Subtask 1.1: Install Docker, kubectl, and kind
+Update the system and install all required tools:
+
+# Update package lists
+sudo apt update && sudo apt upgrade -y
+
+# Install essential packages
+sudo apt install -y curl wget git vim nano unzip software-properties-common apt-transport-https ca-certificates gnupg lsb-release
+
+# Install Docker
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /usr/share/keyrings/docker-archive-keyring.gpg
+
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/docker-archive-keyring.gpg] https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io
+
+# Add current user to docker group
+sudo usermod -aG docker $USER
+newgrp docker
+
+# Verify Docker installation
+docker --version
+
+# Install kubectl
+curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+sudo install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
+kubectl version --client
+
+# Install kind (Kubernetes in Docker)
+curl -Lo ./kind https://kind.sigs.k8s.io/dl/v0.20.0/kind-linux-amd64
+chmod +x ./kind
+sudo mv ./kind /usr/local/bin/kind
+kind version
+Deliverable: docker --version, kubectl version --client, and kind version each print a version string with no errors.
+
+Subtask 1.2: Create the kind Cluster with Ingress Support
+# Create kind cluster configuration
+cat > ~/kind-config.yaml << 'EOF'
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: woodpecker-cluster
+nodes:
+- role: control-plane
+  kubeadmConfigPatches:
+  - |
+    kind: InitConfiguration
+    nodeRegistration:
+      kubeletExtraArgs:
+        node-labels: "ingress-ready=true"
+  extraPortMappings:
+  - containerPort: 80
+    hostPort: 8080
+    protocol: TCP
+  - containerPort: 443
+    hostPort: 8443
+    protocol: TCP
+- role: worker
+EOF
+
+# Create the cluster
+kind create cluster --config ~/kind-config.yaml
+
+# Verify cluster is running
+kubectl cluster-info
+kubectl get nodes
+
+# Create a namespace for our applications
+kubectl create namespace woodpecker-apps
+kubectl get namespaces
+
+# Install NGINX Ingress Controller
+kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/main/deploy/static/provider/kind/deploy.yaml
+
+# Wait for ingress controller to be ready
+kubectl wait --namespace ingress-nginx \
+  --for=condition=ready pod \
+  --selector=app.kubernetes.io/component=controller \
+  --timeout=120s
+
+kubectl get pods -n ingress-nginx
+Deliverable: kubectl get nodes shows one control-plane node and one worker node in Ready status, and kubectl get pods -n ingress-nginx shows the ingress controller pod as Running and 1/1 Ready.
+
+Task 2: Install and Configure Woodpecker CI
+Subtask 2.1: Install Woodpecker Server and Agent
+mkdir -p ~/woodpecker
+cd ~/woodpecker
+
+# Download Woodpecker server binary
+wget https://github.com/woodpecker-ci/woodpecker/releases/download/v2.0.0/woodpecker-server_linux_amd64.tar.gz
+tar -xzf woodpecker-server_linux_amd64.tar.gz
+
+# Download Woodpecker agent binary
+wget https://github.com/woodpecker-ci/woodpecker/releases/download/v2.0.0/woodpecker-agent_linux_amd64.tar.gz
+tar -xzf woodpecker-agent_linux_amd64.tar.gz
+
+chmod +x woodpecker-server woodpecker-agent
+sudo mv woodpecker-server /usr/local/bin/
+sudo mv woodpecker-agent /usr/local/bin/
+
+woodpecker-server --version
+woodpecker-agent --version
+Subtask 2.2: Configure and Start Woodpecker
+mkdir -p ~/woodpecker-config
+
+# Server configuration
+cat > ~/woodpecker-config/server.env << 'EOF'
+WOODPECKER_OPEN=true
+WOODPECKER_HOST=http://localhost:8000
+WOODPECKER_AGENT_SECRET=super-secret-key
+WOODPECKER_DATABASE_DRIVER=sqlite3
+WOODPECKER_DATABASE_DATASOURCE=/var/lib/woodpecker/woodpecker.sqlite
+WOODPECKER_LOG_LEVEL=debug
+WOODPECKER_ADMIN=admin
+EOF
+
+# Agent configuration
+cat > ~/woodpecker-config/agent.env << 'EOF'
+WOODPECKER_SERVER=localhost:9000
+WOODPECKER_AGENT_SECRET=super-secret-key
+WOODPECKER_LOG_LEVEL=debug
+WOODPECKER_MAX_WORKFLOWS=1
+EOF
+
+sudo mkdir -p /var/lib/woodpecker
+sudo chown $USER:$USER /var/lib/woodpecker
+
+# Start server
+nohup woodpecker-server --env-file ~/woodpecker-config/server.env > ~/woodpecker-server.log 2>&1 &
+sleep 10
+
+# Start agent
+nohup woodpecker-agent --env-file ~/woodpecker-config/agent.env > ~/woodpecker-agent.log 2>&1 &
+sleep 5
+
+ps aux | grep woodpecker
+
+# Verify
+tail -n 20 ~/woodpecker-server.log
+tail -n 20 ~/woodpecker-agent.log
+curl -I http://localhost:8000
+grep -i "agent" ~/woodpecker-server.log | tail -5
+Deliverable: ps aux | grep woodpecker shows both woodpecker-server and woodpecker-agent processes running, and curl -I http://localhost:8000 returns an HTTP response (HTTP/1.1 200 OK or a redirect status), confirming the server is reachable.
+
+Task 3: Build the Sample Application, Kubernetes Manifests, and Pipeline
+Subtask 3.1: Create the Application, Manifests, and RBAC
+mkdir -p ~/sample-app
+cd ~/sample-app
+git init
+
+# Application page
+cat > index.html << 'EOF'
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Woodpecker CI Kubernetes Demo</title>
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; margin-top: 50px; }
+        .container { max-width: 600px; margin: 0 auto; }
+        .version { color: #666; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Hello from Kubernetes!</h1>
+        <p>This application was deployed using Woodpecker CI</p>
+        <p class="version">Version: 1.0.0</p>
+        <p>Deployment Time: <span id="time"></span></p>
+    </div>
+    <script>
+        document.getElementById('time').textContent = new Date().toLocaleString();
+    </script>
+</body>
+</html>
+EOF
+
+# Dockerfile
+cat > Dockerfile << 'EOF'
+FROM nginx:alpine
+COPY index.html /usr/share/nginx/html/
+EXPOSE 80
+CMD ["nginx", "-g", "daemon off;"]
+EOF
+
+# Kubernetes manifests
+cat > k8s-deployment.yaml << 'EOF'
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sample-app
+  namespace: woodpecker-apps
+  labels:
+    app: sample-app
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: sample-app
+  template:
+    metadata:
+      labels:
+        app: sample-app
+    spec:
+      containers:
+      - name: sample-app
+        image: sample-app:latest
+        ports:
+        - containerPort: 80
+        resources:
+          requests:
+            memory: "64Mi"
+            cpu: "50m"
+          limits:
+            memory: "128Mi"
+            cpu: "100m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sample-app-service
+  namespace: woodpecker-apps
+spec:
+  selector:
+    app: sample-app
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 80
+  type: ClusterIP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: sample-app-ingress
+  namespace: woodpecker-apps
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: sample-app.local
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: sample-app-service
+            port:
+              number: 80
+EOF
+
+# CI pipeline
+mkdir -p .woodpecker
+cat > .woodpecker/pipeline.yaml << 'EOF'
+when:
+  branch: main
+
+steps:
+  build-image:
+    image: docker:dind
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    commands:
+      - echo "Building Docker image..."
+      - docker build -t sample-app:${CI_COMMIT_SHA} .
+      - docker tag sample-app:${CI_COMMIT_SHA} sample-app:latest
+
+  load-image-to-kind:
+    image: docker:dind
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    commands:
+      - echo "Loading image to kind cluster..."
+      - kind load docker-image sample-app:latest --name woodpecker-cluster
+    depends_on:
+      - build-image
+
+  deploy-to-kubernetes:
+    image: bitnami/kubectl:latest
+    volumes:
+      - /home/$USER/.kube-woodpecker:/root/.kube:ro
+    environment:
+      - KUBECONFIG=/root/.kube/config
+    commands:
+      - kubectl get nodes
+      - kubectl apply -f k8s-deployment.yaml
+      - kubectl rollout status deployment/sample-app -n woodpecker-apps --timeout=300s
+      - kubectl get pods -n woodpecker-apps -l app=sample-app
+      - kubectl get services -n woodpecker-apps
+    depends_on:
+      - load-image-to-kind
+
+  verify-deployment:
+    image: bitnami/kubectl:latest
+    volumes:
+      - /home/$USER/.kube-woodpecker:/root/.kube:ro
+    environment:
+      - KUBECONFIG=/root/.kube/config
+    commands:
+      - sleep 15
+      - kubectl get deployment sample-app -n woodpecker-apps
+      - kubectl describe service sample-app-service -n woodpecker-apps
+    depends_on:
+      - deploy-to-kubernetes
+EOF
+
+git add .
+git config user.email "test@example.com"
+git config user.name "Test User"
+git commit -m "Initial commit with Woodpecker CI pipeline"
+
+# RBAC for Woodpecker's Kubernetes access
+cat > ~/woodpecker-rbac.yaml << 'EOF'
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: woodpecker-ci
+  namespace: woodpecker-apps
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: woodpecker-ci-role
+rules:
+- apiGroups: [""]
+  resources: ["pods", "services", "endpoints", "persistentvolumeclaims", "events", "configmaps", "secrets"]
+  verbs: ["*"]
+- apiGroups: ["apps"]
+  resources: ["deployments", "daemonsets", "replicasets", "statefulsets"]
+  verbs: ["*"]
+- apiGroups: ["networking.k8s.io"]
+  resources: ["ingresses"]
+  verbs: ["*"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: woodpecker-ci-binding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: woodpecker-ci-role
+subjects:
+- kind: ServiceAccount
+  name: woodpecker-ci
+  namespace: woodpecker-apps
+EOF
+
+kubectl apply -f ~/woodpecker-rbac.yaml
+kubectl get serviceaccount -n woodpecker-apps
+kubectl get clusterrolebinding woodpecker-ci-binding
+
+# Build a kubeconfig scoped to the woodpecker-ci service account
+kubectl create token woodpecker-ci -n woodpecker-apps --duration=8760h > ~/woodpecker-token.txt
+
+CLUSTER_NAME=$(kubectl config view --minify -o jsonpath='{.clusters[0].name}')
+SERVER=$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')
+TOKEN=$(cat ~/woodpecker-token.txt)
+
+mkdir -p ~/.kube-woodpecker
+
+cat > ~/.kube-woodpecker/config << EOF
+apiVersion: v1
+kind: Config
+clusters:
+- cluster:
+    insecure-skip-tls-verify: true
+    server: ${SERVER}
+  name: ${CLUSTER_NAME}
+contexts:
+- context:
+    cluster: ${CLUSTER_NAME}
+    user: woodpecker-ci
+  name: woodpecker-context
+current-context: woodpecker-context
+users:
+- name: woodpecker-ci
+  user:
+    token: ${TOKEN}
+EOF
+
+KUBECONFIG=~/.kube-woodpecker/config kubectl get nodes
+Deliverable: kubectl get serviceaccount -n woodpecker-apps lists woodpecker-ci, and KUBECONFIG=~/.kube-woodpecker/config kubectl get nodes successfully lists the cluster nodes using the scoped token, confirming RBAC is correctly wired.
+
+Subtask 3.2: Simulate the Pipeline Locally and Verify Deployment
+Since the lab environment runs Woodpecker without a remote Git host webhook, trigger the pipeline logic manually with a script that mirrors the .woodpecker/pipeline.yaml steps exactly:
+
+cd ~/sample-app
+
+cat > run-pipeline.sh << 'EOF'
+#!/bin/bash
+set -e
+
+echo "=== Starting Woodpecker CI Pipeline Simulation ==="
+echo "Commit SHA: $(git rev-parse HEAD)"
+
+echo "=== Step 1: Building Docker Image ==="
+docker build -t sample-app:$(git rev-parse HEAD) .
+docker tag sample-app:$(git rev-parse HEAD) sample-app:latest
+echo "Image built successfully"
+
+echo "=== Step 2: Loading Image to Kind Cluster ==="
+kind load docker-image sample-app:latest --name woodpecker-cluster
+echo "Image loaded to kind cluster"
+
+echo "=== Step 3: Deploying to Kubernetes ==="
+export KUBECONFIG=~/.kube-woodpecker/config
+kubectl get nodes
+kubectl apply -f k8s-deployment.yaml
+kubectl rollout status deployment/sample-app -n woodpecker-apps --timeout=300s
+kubectl get pods -n woodpecker-apps -l app=sample-app
+kubectl get services -n woodpecker-apps
+
+echo "=== Step 4: Verifying Deployment ==="
+sleep 15
+kubectl get deployment sample-app -n woodpecker-apps
+kubectl describe service sample-app-service -n woodpecker-apps
+
+echo "=== Pipeline Completed Successfully ==="
+EOF
+
+chmod +x run-pipeline.sh
+./run-pipeline.sh
+Now confirm the application is reachable and check its logs and events:
+
+export KUBECONFIG=~/.kube-woodpecker/config
+
+# Port forward and test
+kubectl port-forward service/sample-app-service 8082:80 -n woodpecker-apps &
+PORT_FORWARD_PID=$!
+sleep 5
+
+curl -s http://localhost:8082 | grep -i "Version"
+kill $PORT_FORWARD_PID 2>/dev/null
+
+# Full description of the running deployment
+kubectl describe deployment sample-app -n woodpecker-apps
+Deliverable: The curl output contains the line <p class="version">Version: 1.0.0</p>, kubectl get pods -n woodpecker-apps -l app=sample-app shows 2 pods in Running/2/2 Ready (well, 1/1 per pod) state, and kubectl describe deployment sample-app -n woodpecker-apps shows Replicas: 2 desired | 2 updated | 2 total | 2 available | 0 unavailable.
+
+Task 4: Ship a Rolling Update Through the Pipeline
+Subtask 4.1: Update the Application and Manifest
+cd ~/sample-app
+
+# Bump the application to version 2.0.0
+cat > index.html << 'EOF'
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Woodpecker CI Kubernetes Demo - Updated</title>
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; margin-top: 50px; background-color: #f0f8ff; }
+        .container { max-width: 600px; margin: 0 auto; padding: 20px; background: white; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .version { color: #666; font-size: 14px; }
+        .update { color: #28a745; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Hello from Kubernetes!</h1>
+        <p>This application was deployed using Woodpecker CI</p>
+        <p class="version">Version: 2.0.0</p>
+        <p class="update">Successfully Updated via CI/CD Pipeline!</p>
+        <p>Deployment Time: <span id="time"></span></p>
+    </div>
+    <script>
+        document.getElementById('time').textContent = new Date().toLocaleString();
+    </script>
+</body>
+</html>
+EOF
+
+# Add rolling update strategy, 3 replicas, and health probes
+cat > k8s-deployment.yaml << 'EOF'
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sample-app
+  namespace: woodpecker-apps
+  labels:
+    app: sample-app
+spec:
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: sample-app
+  template:
+    metadata:
+      labels:
+        app: sample-app
+    spec:
+      containers:
+      - name: sample-app
+        image: sample-app:latest
+        ports:
+        - containerPort: 80
+        resources:
+          requests:
+            memory: "64Mi"
+            cpu: "50m"
+          limits:
+            memory: "128Mi"
+            cpu: "100m"
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 80
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 80
+          initialDelaySeconds: 15
+          periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sample-app-service
+  namespace: woodpecker-apps
+spec:
+  selector:
+    app: sample-app
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 80
+  type: ClusterIP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: sample-app-ingress
+  namespace: woodpecker-apps
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: sample-app.local
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: sample-app-service
+            port:
+              number: 80
+EOF
+
+git add .
+git commit -m "Update application to version 2.0.0 with health checks and rolling update strategy"
+Deliverable: git log --oneline shows the new commit Update application to version 2.0.0 with health checks and rolling update strategy on top of the initial commit.
+
+Subtask 4.2: Run the Updated Pipeline and Monitor the Rollout
+cd ~/sample-app
+
+cat > run-pipeline-v2.sh << 'EOF'
+#!/bin/bash
+set -e
+
+echo "=== Starting Woodpecker CI Pipeline v2.0 ==="
+COMMIT_SHA=$(git rev-parse HEAD)
+echo "Commit SHA: $COMMIT_SHA"
+
+echo "=== Step 1: Building Updated Docker Image ==="
+docker build -t sample-app:$COMMIT_SHA .
+docker tag sample-app:$COMMIT_SHA sample-app:latest
+
+echo "=== Step 2: Loading Updated Image to Kind Cluster ==="
+kind load docker-image sample-app:latest --name woodpecker-cluster
+
+echo "=== Step 3: Deploying Updated Version to Kubernetes ==="
+export KUBECONFIG=~/.kube-woodpecker/config
+echo "Current deployment status:"
+kubectl get deployment sample-app -n woodpecker-apps
+
+kubectl apply -f k8s-deployment.yaml
+
+echo "Monitoring rolling update..."
+kubectl rollout status deployment/sample-app -n woodpecker-apps --timeout=300s
+
+echo "Updated deployment status:"
+kubectl get deployment sample-app -n woodpecker-apps
+kubectl get pods -n woodpecker-apps -l app=sample-app
+
+echo "=== Step 4: Verifying Updated Deployment ==="
+sleep 20
+kubectl get pods -n woodpecker-apps -l app=sample-app -o wide
+
+kubectl port-forward service/sample-app-service 8083:80 -n woodpecker-apps &
+PORT_FORWARD_PID=$!
+sleep 5
+
+echo "Testing updated application..."
+curl -s http://localhost:8083 | grep -E "(Version|Updated)"
+
+kill $PORT_FORWARD_PID 2>/dev/null
+
+echo "=== Updated Pipeline Completed Successfully ==="
+EOF
+
+chmod +x run-pipeline-v2.sh
+./run-pipeline-v2.sh
+Now inspect the rollout history and final state, and confirm the service endpoints:
+
+export KUBECONFIG=~/.kube-woodpecker/config
+
+echo "=== Deployment Rollout Status ==="
+kubectl rollout history deployment/sample-app -n woodpecker-apps
+
+echo "=== Current Replica Set Status ==="
+kubectl get replicasets -n woodpecker-apps -l app=sample-app
+
+echo "=== Pod Status After Update ==="
+kubectl get pods -n woodpecker-apps -l app=sample-app -o wide
+
+echo "=== Deployment Events ==="
+kubectl describe deployment sample-app -n woodpecker-apps | grep -A 10 "Events:"
+
+echo "=== Service Endpoint Check ==="
+kubectl describe service sample-app-service -n woodpecker-apps
+Deliverable: kubectl rollout history deployment/sample-app -n woodpecker-apps shows at least two revisions, kubectl get pods -n woodpecker-apps -l app=sample-app shows 3 Running pods, the curl test output contains Version: 2.0.0 and Successfully Updated via CI/CD Pipeline!, and kubectl describe service sample-app-service -n woodpecker-apps lists three pod IP:port pairs under Endpoints.
+
+Expected Outcomes
+A working local Kubernetes cluster (kind) with an NGINX ingress controller, and a running Woodpecker CI server and agent pair
+A committed sample application repository containing a Dockerfile, Kubernetes manifests, and a .woodpecker/pipeline.yaml that builds, loads, deploys, and verifies the app on every simulated pipeline run
+A demonstrated rolling update from application version 1.0.0 to 2.0.0, verified through rollout status, replica set history, and live HTTP responses from the deployed pods
+Cleanup (Optional)
+To tear down the lab environment and free up resources:
+
+# Stop Woodpecker processes
+pkill -f woodpecker-server
+pkill -f woodpecker-agent
+
+# Delete the kind cluster
+kind delete cluster --name woodpecker-cluster
+
+# Remove local project and config directories
+rm -rf ~/sample-app ~/woodpecker ~/woodpecker-config ~/.kube-woodpecker ~/woodpecker-token.txt ~/woodpecker-rbac.yaml ~/kind-config.yaml
+Conclusion
+In this lab, students built a complete local CI/CD workflow by installing Docker, kubectl, kind, and Woodpecker CI from scratch, then provisioning a two-node Kubernetes cluster with ingress support. They authored a containerized sample application, Kubernetes manifests for deployment, service, and ingress resources, and a Woodpecker pipeline definition that builds an image, loads it into the kind cluster, deploys it with proper RBAC-scoped credentials, and verifies the rollout. By simulating the pipeline end to end and then shipping a version 2.0.0 update through a rolling deployment strategy with readiness and liveness probes, students directly observed how CI/CD automation drives safe, verifiable application updates on Kubernetes. The skills practiced here, cluster provisioning, RBAC configuration for CI systems, pipeline-as-code, and rollout verification, are directly transferable to production-grade CI/CD platforms built on Woodpecker, Kubernetes, or similar tooling.

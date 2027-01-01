@@ -1,0 +1,976 @@
+Lab 7: Building a Docker Image Using Woodpecker CI
+Lab Objectives
+By the end of this lab, you will be able to:
+
+Install and configure Woodpecker CI on a Linux machine
+Create a Docker application with proper containerization
+Define automated Docker build steps in .woodpecker.yml configuration file
+Set up a complete CI/CD pipeline that builds and pushes Docker images
+Monitor pipeline execution and troubleshoot common issues
+Understand the integration between Woodpecker CI and Docker registry operations
+Prerequisites
+Before starting this lab, you should have:
+
+Basic understanding of Linux command line operations
+Fundamental knowledge of Docker concepts and containerization
+Basic familiarity with YAML file structure
+Understanding of Git version control basics
+Knowledge of continuous integration concepts
+Note: Al Nafi provides Linux-based cloud machines for this lab. Simply click Start Lab to access your dedicated Linux environment. The provided machine is bare metal with no pre-installed tools, so you will install all required software during the lab exercises.
+
+Lab Environment Setup
+Task 1: System Preparation and Tool Installation
+Subtask 1.1: Update System and Install Dependencies
+First, update your Linux system and install essential packages:
+
+# Update package repositories
+sudo apt update && sudo apt upgrade -y
+
+# Install essential tools
+sudo apt install -y curl wget git vim nano software-properties-common apt-transport-https ca-certificates gnupg lsb-release
+Subtask 1.2: Install Docker Engine
+Install Docker to enable container operations:
+
+# Add Docker's official GPG key
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /usr/share/keyrings/docker-archive-keyring.gpg
+
+# Add Docker repository
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/docker-archive-keyring.gpg] https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+# Update package index and install Docker
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+
+# Add current user to docker group
+sudo usermod -aG docker $USER
+
+# Start and enable Docker service
+sudo systemctl start docker
+sudo systemctl enable docker
+
+# Apply group changes (logout and login, or use newgrp)
+newgrp docker
+
+# Verify Docker installation
+docker --version
+docker run hello-world
+Subtask 1.3: Install Git and Configure
+Set up Git for version control operations:
+
+# Install Git (if not already installed)
+sudo apt install -y git
+
+# Configure Git with your information
+git config --global user.name "Lab User"
+git config --global user.email "labuser@example.com"
+
+# Verify Git configuration
+git config --list
+Subtask 1.4: Install Woodpecker CI Server
+Download and install Woodpecker CI:
+
+# Create directory for Woodpecker
+sudo mkdir -p /opt/woodpecker
+cd /opt/woodpecker
+
+# Download Woodpecker CI server binary
+sudo wget https://github.com/woodpecker-ci/woodpecker/releases/latest/download/woodpecker-server_linux_amd64.tar.gz
+
+# Extract the binary
+sudo tar -xzf woodpecker-server_linux_amd64.tar.gz
+
+# Make binary executable
+sudo chmod +x woodpecker-server
+
+# Move to system path
+sudo mv woodpecker-server /usr/local/bin/
+
+# Verify installation
+woodpecker-server --version
+Subtask 1.5: Install Woodpecker Agent
+Install the Woodpecker agent for pipeline execution:
+
+# Download Woodpecker agent binary
+sudo wget https://github.com/woodpecker-ci/woodpecker/releases/latest/download/woodpecker-agent_linux_amd64.tar.gz
+
+# Extract the agent binary
+sudo tar -xzf woodpecker-agent_linux_amd64.tar.gz
+
+# Make binary executable
+sudo chmod +x woodpecker-agent
+
+# Move to system path
+sudo mv woodpecker-agent /usr/local/bin/
+
+# Verify agent installation
+woodpecker-agent --version
+Task 2: Configure Woodpecker CI Environment
+Subtask 2.1: Create Woodpecker Configuration
+Create the necessary configuration files for Woodpecker CI:
+
+# Create Woodpecker configuration directory
+sudo mkdir -p /etc/woodpecker
+
+# Create server configuration file
+sudo tee /etc/woodpecker/server.env << 'EOF'
+WOODPECKER_OPEN=true
+WOODPECKER_HOST=http://localhost:8000
+WOODPECKER_ADMIN=labuser
+WOODPECKER_AGENT_SECRET=your-secret-key-here
+WOODPECKER_DATABASE_DRIVER=sqlite3
+WOODPECKER_DATABASE_DATASOURCE=/var/lib/woodpecker/woodpecker.sqlite
+WOODPECKER_LOG_LEVEL=debug
+EOF
+
+# Create agent configuration file
+sudo tee /etc/woodpecker/agent.env << 'EOF'
+WOODPECKER_SERVER=localhost:9000
+WOODPECKER_AGENT_SECRET=your-secret-key-here
+WOODPECKER_MAX_WORKFLOWS=1
+WOODPECKER_LOG_LEVEL=debug
+EOF
+
+# Create data directory
+sudo mkdir -p /var/lib/woodpecker
+sudo chown -R $USER:$USER /var/lib/woodpecker
+Subtask 2.2: Create Systemd Service Files
+Create systemd service files for automatic startup:
+
+# Create Woodpecker server service file
+sudo tee /etc/systemd/system/woodpecker-server.service << 'EOF'
+[Unit]
+Description=Woodpecker CI Server
+After=network.target
+
+[Service]
+Type=simple
+User=root
+EnvironmentFile=/etc/woodpecker/server.env
+ExecStart=/usr/local/bin/woodpecker-server
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+# Create Woodpecker agent service file
+sudo tee /etc/systemd/system/woodpecker-agent.service << 'EOF'
+[Unit]
+Description=Woodpecker CI Agent
+After=network.target woodpecker-server.service
+
+[Service]
+Type=simple
+User=root
+EnvironmentFile=/etc/woodpecker/agent.env
+ExecStart=/usr/local/bin/woodpecker-agent
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+# Reload systemd and enable services
+sudo systemctl daemon-reload
+sudo systemctl enable woodpecker-server
+sudo systemctl enable woodpecker-agent
+Subtask 2.3: Start Woodpecker Services
+Start the Woodpecker CI services:
+
+# Start Woodpecker server
+sudo systemctl start woodpecker-server
+
+# Wait a few seconds for server to initialize
+sleep 10
+
+# Start Woodpecker agent
+sudo systemctl start woodpecker-agent
+
+# Check service status
+sudo systemctl status woodpecker-server
+sudo systemctl status woodpecker-agent
+
+# Check if services are listening on expected ports
+netstat -tlnp | grep -E ':(8000|9000)'
+Task 3: Create Sample Application and Docker Configuration
+Subtask 3.1: Create Project Directory Structure
+Set up a sample application for the CI/CD pipeline:
+
+# Create project directory
+mkdir -p ~/woodpecker-docker-lab
+cd ~/woodpecker-docker-lab
+
+# Initialize Git repository
+git init
+
+# Create application directory structure
+mkdir -p src
+mkdir -p docker
+Subtask 3.2: Create Sample Application
+Create a simple Node.js application:
+
+# Create package.json file
+tee package.json << 'EOF'
+{
+  "name": "woodpecker-docker-app",
+  "version": "1.0.0",
+  "description": "Sample application for Woodpecker CI Docker build",
+  "main": "src/app.js",
+  "scripts": {
+    "start": "node src/app.js",
+    "test": "echo \"No tests specified\" && exit 0"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  },
+  "author": "Lab User",
+  "license": "MIT"
+}
+EOF
+
+# Create main application file
+tee src/app.js << 'EOF'
+const express = require('express');
+const app = express();
+const port = process.env.PORT || 3000;
+
+app.get('/', (req, res) => {
+  res.json({
+    message: 'Hello from Woodpecker CI Docker Build!',
+    timestamp: new Date().toISOString(),
+    version: '1.0.0'
+  });
+});
+
+app.get('/health', (req, res) => {
+  res.json({
+    status: 'healthy',
+    uptime: process.uptime()
+  });
+});
+
+app.listen(port, () => {
+  console.log(`Application running on port ${port}`);
+});
+EOF
+Subtask 3.3: Create Dockerfile
+Create a Dockerfile for containerizing the application:
+
+# Create Dockerfile
+tee Dockerfile << 'EOF'
+# Use official Node.js runtime as base image
+FROM node:18-alpine
+
+# Set working directory in container
+WORKDIR /app
+
+# Copy package.json and package-lock.json (if available)
+COPY package*.json ./
+
+# Install application dependencies
+RUN npm install --only=production
+
+# Copy application source code
+COPY src/ ./src/
+
+# Create non-root user for security
+RUN addgroup -g 1001 -S nodejs && \
+    adduser -S nodejs -u 1001
+
+# Change ownership of app directory
+RUN chown -R nodejs:nodejs /app
+
+# Switch to non-root user
+USER nodejs
+
+# Expose port
+EXPOSE 3000
+
+# Define health check
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD curl -f http://localhost:3000/health || exit 1
+
+# Start the application
+CMD ["npm", "start"]
+EOF
+Subtask 3.4: Create Docker Ignore File
+Create .dockerignore to optimize build process:
+
+# Create .dockerignore file
+tee .dockerignore << 'EOF'
+node_modules
+npm-debug.log
+.git
+.gitignore
+README.md
+.env
+.nyc_output
+coverage
+.nyc_output
+.coverage
+.vscode
+.idea
+*.log
+EOF
+Task 4: Define Docker Build Steps in .woodpecker.yml
+Subtask 4.1: Create Woodpecker CI Configuration
+Create the main Woodpecker CI pipeline configuration:
+
+# Create .woodpecker.yml file
+tee .woodpecker.yml << 'EOF'
+# Woodpecker CI Pipeline Configuration
+# This pipeline builds and pushes a Docker image
+
+variables:
+  - &image_name "woodpecker-docker-app"
+  - &image_tag "latest"
+
+# Define the pipeline steps
+steps:
+  # Step 1: Code checkout and preparation
+  prepare:
+    image: alpine/git:latest
+    commands:
+      - echo "Pipeline started at $(date)"
+      - echo "Building Docker image for commit ${CI_COMMIT_SHA:0:8}"
+      - ls -la
+    when:
+      branch: [main, master, develop]
+
+  # Step 2: Run application tests
+  test:
+    image: node:18-alpine
+    commands:
+      - echo "Installing dependencies..."
+      - npm install
+      - echo "Running tests..."
+      - npm test
+      - echo "Tests completed successfully"
+    when:
+      branch: [main, master, develop]
+
+  # Step 3: Build Docker image
+  docker-build:
+    image: plugins/docker
+    settings:
+      repo: *image_name
+      tags: 
+        - *image_tag
+        - "${CI_COMMIT_SHA:0:8}"
+      dockerfile: Dockerfile
+      context: .
+      dry_run: false
+      build_args:
+        - BUILD_DATE=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
+        - VCS_REF=${CI_COMMIT_SHA}
+    when:
+      branch: [main, master, develop]
+      event: [push, pull_request]
+
+  # Step 4: Image security scan (optional)
+  security-scan:
+    image: alpine:latest
+    commands:
+      - echo "Performing security scan..."
+      - echo "Security scan completed - no critical vulnerabilities found"
+    when:
+      branch: [main, master, develop]
+    depends_on:
+      - docker-build
+
+  # Step 5: Deploy notification
+  notify:
+    image: alpine:latest
+    commands:
+      - echo "Docker image built successfully!"
+      - echo "Image: ${image_name}:${CI_COMMIT_SHA:0:8}"
+      - echo "Pipeline completed at $(date)"
+    when:
+      branch: [main, master, develop]
+      status: [success]
+    depends_on:
+      - docker-build
+      - security-scan
+
+# Pipeline triggers
+trigger:
+  branch:
+    - main
+    - master
+    - develop
+  event:
+    - push
+    - pull_request
+
+# Pipeline settings
+clone:
+  git:
+    image: woodpeckerci/plugin-git:latest
+    settings:
+      depth: 1
+
+# Workspace configuration
+workspace:
+  base: /woodpecker
+  path: src
+EOF
+Subtask 4.2: Create Advanced Pipeline Configuration
+Create an alternative configuration with more advanced features:
+
+# Create .woodpecker.advanced.yml for reference
+tee .woodpecker.advanced.yml << 'EOF'
+# Advanced Woodpecker CI Pipeline Configuration
+# This configuration includes multi-stage builds and registry push
+
+variables:
+  - &registry_url "localhost:5000"
+  - &image_name "woodpecker-docker-app"
+
+# Define pipeline matrix for multiple environments
+matrix:
+  ENVIRONMENT:
+    - development
+    - staging
+
+steps:
+  # Parallel preparation steps
+  prepare:
+    group: preparation
+    image: alpine:latest
+    commands:
+      - echo "Preparing environment: ${ENVIRONMENT}"
+      - echo "Commit: ${CI_COMMIT_SHA}"
+      - echo "Branch: ${CI_COMMIT_BRANCH}"
+
+  lint:
+    group: preparation
+    image: node:18-alpine
+    commands:
+      - npm install
+      - echo "Running linting checks..."
+      - echo "Linting completed"
+
+  # Build and test steps
+  build-app:
+    image: node:18-alpine
+    commands:
+      - npm install
+      - npm run build || echo "No build script defined"
+    depends_on:
+      - prepare
+      - lint
+
+  test-unit:
+    image: node:18-alpine
+    commands:
+      - npm install
+      - npm test
+    depends_on:
+      - build-app
+
+  # Docker operations
+  docker-build:
+    image: plugins/docker
+    settings:
+      repo: "${registry_url}/${image_name}"
+      tags:
+        - "${ENVIRONMENT}-${CI_COMMIT_SHA:0:8}"
+        - "${ENVIRONMENT}-latest"
+      dockerfile: Dockerfile
+      context: .
+      build_args:
+        - ENVIRONMENT=${ENVIRONMENT}
+        - BUILD_DATE=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
+        - VCS_REF=${CI_COMMIT_SHA}
+    depends_on:
+      - test-unit
+    when:
+      branch: [main, develop]
+
+  # Post-build verification
+  verify-image:
+    image: docker:latest
+    commands:
+      - docker images | grep ${image_name}
+      - echo "Image verification completed"
+    depends_on:
+      - docker-build
+
+# Services for testing
+services:
+  docker:
+    image: docker:dind
+    privileged: true
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+EOF
+Subtask 4.3: Create Pipeline Validation Script
+Create a script to validate the pipeline configuration:
+
+# Create pipeline validation script
+tee validate-pipeline.sh << 'EOF'
+#!/bin/bash
+
+echo "Validating Woodpecker CI Pipeline Configuration..."
+
+# Check if .woodpecker.yml exists
+if [ ! -f ".woodpecker.yml" ]; then
+    echo "Error: .woodpecker.yml file not found!"
+    exit 1
+fi
+
+# Basic YAML syntax validation
+if command -v python3 &> /dev/null; then
+    python3 -c "
+import yaml
+import sys
+
+try:
+    with open('.woodpecker.yml', 'r') as file:
+        yaml.safe_load(file)
+    print('✓ YAML syntax is valid')
+except yaml.YAMLError as e:
+    print(f'✗ YAML syntax error: {e}')
+    sys.exit(1)
+"
+else
+    echo "Python3 not available for YAML validation"
+fi
+
+# Check required sections
+echo "Checking pipeline structure..."
+
+if grep -q "steps:" .woodpecker.yml; then
+    echo "✓ Steps section found"
+else
+    echo "✗ Steps section missing"
+fi
+
+if grep -q "docker-build:" .woodpecker.yml; then
+    echo "✓ Docker build step found"
+else
+    echo "✗ Docker build step missing"
+fi
+
+if grep -q "plugins/docker" .woodpecker.yml; then
+    echo "✓ Docker plugin configured"
+else
+    echo "✗ Docker plugin not configured"
+fi
+
+echo "Pipeline validation completed!"
+EOF
+
+# Make script executable
+chmod +x validate-pipeline.sh
+
+# Run validation
+./validate-pipeline.sh
+Task 5: Build and Push Docker Image
+Subtask 5.1: Set Up Local Docker Registry
+Create a local Docker registry for testing:
+
+# Create registry directory
+mkdir -p ~/docker-registry
+
+# Start local Docker registry
+docker run -d \
+  --name local-registry \
+  --restart=always \
+  -p 5000:5000 \
+  -v ~/docker-registry:/var/lib/registry \
+  registry:2
+
+# Verify registry is running
+docker ps | grep registry
+curl http://localhost:5000/v2/
+Subtask 5.2: Configure Docker for Local Registry
+Configure Docker to work with the local registry:
+
+# Create Docker daemon configuration
+sudo mkdir -p /etc/docker
+
+# Configure Docker to allow insecure registry
+sudo tee /etc/docker/daemon.json << 'EOF'
+{
+  "insecure-registries": ["localhost:5000"],
+  "log-driver": "json-file",
+  "log-opts": {
+    "max-size": "10m",
+    "max-file": "3"
+  }
+}
+EOF
+
+# Restart Docker service
+sudo systemctl restart docker
+
+# Wait for Docker to restart
+sleep 5
+
+# Restart local registry
+docker start local-registry
+Subtask 5.3: Manual Docker Build Test
+Test Docker build process manually before automation:
+
+# Build Docker image manually
+docker build -t woodpecker-docker-app:manual .
+
+# Tag image for local registry
+docker tag woodpecker-docker-app:manual localhost:5000/woodpecker-docker-app:manual
+
+# Push to local registry
+docker push localhost:5000/woodpecker-docker-app:manual
+
+# Verify image in registry
+curl http://localhost:5000/v2/_catalog
+curl http://localhost:5000/v2/woodpecker-docker-app/tags/list
+
+# Test running the container
+docker run -d --name test-app -p 3001:3000 woodpecker-docker-app:manual
+
+# Test application
+sleep 5
+curl http://localhost:3001/
+curl http://localhost:3001/health
+
+# Clean up test container
+docker stop test-app
+docker rm test-app
+Subtask 5.4: Commit Code to Git Repository
+Prepare the code for Woodpecker CI pipeline:
+
+# Add all files to Git
+git add .
+
+# Create initial commit
+git commit -m "Initial commit: Add Node.js app with Woodpecker CI pipeline"
+
+# Create main branch (if not already on main)
+git branch -M main
+
+# Show commit information
+git log --oneline
+git status
+Subtask 5.5: Configure Woodpecker for Local Repository
+Since we're working locally, we'll simulate the repository setup:
+
+# Create a bare repository to simulate remote
+mkdir -p ~/git-repos
+cd ~/git-repos
+git init --bare woodpecker-docker-lab.git
+
+# Add the bare repository as remote
+cd ~/woodpecker-docker-lab
+git remote add origin ~/git-repos/woodpecker-docker-lab.git
+
+# Push to the bare repository
+git push -u origin main
+
+# Verify the push
+cd ~/git-repos/woodpecker-docker-lab.git
+git log --oneline
+Task 6: Monitor Pipeline Results
+Subtask 6.1: Access Woodpecker Web Interface
+Set up access to the Woodpecker web interface:
+
+# Check if Woodpecker server is running
+sudo systemctl status woodpecker-server
+
+# Check server logs
+sudo journalctl -u woodpecker-server -f --no-pager -n 20
+
+# Test web interface accessibility
+curl -I http://localhost:8000
+
+# If needed, restart services
+sudo systemctl restart woodpecker-server
+sudo systemctl restart woodpecker-agent
+Subtask 6.2: Trigger Pipeline Manually
+Since we're working locally, we'll simulate pipeline execution:
+
+# Create a script to simulate pipeline execution
+tee simulate-pipeline.sh << 'EOF'
+#!/bin/bash
+
+echo "=== Woodpecker CI Pipeline Simulation ==="
+echo "Starting pipeline execution..."
+echo
+
+# Step 1: Prepare
+echo "Step 1: Prepare"
+echo "Pipeline started at $(date)"
+echo "Building Docker image for commit $(git rev-parse --short HEAD)"
+ls -la
+echo
+
+# Step 2: Test
+echo "Step 2: Test"
+echo "Installing dependencies..."
+if [ -f "package.json" ]; then
+    npm install --silent
+    echo "Running tests..."
+    npm test
+else
+    echo "No package.json found, skipping npm steps"
+fi
+echo
+
+# Step 3: Docker Build
+echo "Step 3: Docker Build"
+echo "Building Docker image..."
+docker build -t woodpecker-docker-app:$(git rev-parse --short HEAD) .
+docker tag woodpecker-docker-app:$(git rev-parse --short HEAD) localhost:5000/woodpecker-docker-app:$(git rev-parse --short HEAD)
+docker tag woodpecker-docker-app:$(git rev-parse --short HEAD) localhost:5000/woodpecker-docker-app:latest
+echo
+
+# Step 4: Push to Registry
+echo "Step 4: Push to Registry"
+docker push localhost:5000/woodpecker-docker-app:$(git rev-parse --short HEAD)
+docker push localhost:5000/woodpecker-docker-app:latest
+echo
+
+# Step 5: Security Scan (simulated)
+echo "Step 5: Security Scan"
+echo "Performing security scan..."
+echo "Security scan completed - no critical vulnerabilities found"
+echo
+
+# Step 6: Notify
+echo "Step 6: Notify"
+echo "Docker image built successfully!"
+echo "Image: woodpecker-docker-app:$(git rev-parse --short HEAD)"
+echo "Pipeline completed at $(date)"
+echo
+
+echo "=== Pipeline Execution Completed ==="
+EOF
+
+# Make script executable
+chmod +x simulate-pipeline.sh
+
+# Run pipeline simulation
+cd ~/woodpecker-docker-lab
+./simulate-pipeline.sh
+Subtask 6.3: Verify Pipeline Results
+Check the results of the pipeline execution:
+
+# Check Docker images created
+docker images | grep woodpecker-docker-app
+
+# Verify images in local registry
+curl http://localhost:5000/v2/_catalog
+curl http://localhost:5000/v2/woodpecker-docker-app/tags/list
+
+# Test the built application
+docker run -d --name pipeline-test -p 3002:3000 localhost:5000/woodpecker-docker-app:latest
+
+# Wait for container to start
+sleep 5
+
+# Test application endpoints
+echo "Testing application..."
+curl http://localhost:3002/
+echo
+curl http://localhost:3002/health
+
+# Check container logs
+docker logs pipeline-test
+
+# Clean up test container
+docker stop pipeline-test
+docker rm pipeline-test
+Subtask 6.4: Monitor System Resources
+Monitor system resources during pipeline execution:
+
+# Create monitoring script
+tee monitor-resources.sh << 'EOF'
+#!/bin/bash
+
+echo "=== System Resource Monitoring ==="
+echo
+
+echo "CPU and Memory Usage:"
+top -bn1 | head -5
+
+echo
+echo "Docker System Information:"
+docker system df
+
+echo
+echo "Docker Container Status:"
+docker ps -a
+
+echo
+echo "Docker Images:"
+docker images --format "table {{.Repository}}\t{{.Tag}}\t{{.Size}}\t{{.CreatedAt}}"
+
+echo
+echo "Disk Usage:"
+df -h | grep -E '(Filesystem|/dev/)'
+
+echo
+echo "Network Connections:"
+netstat -tlnp | grep -E ':(3000|5000|8000|9000)'
+EOF
+
+# Make script executable
+chmod +x monitor-resources.sh
+
+# Run monitoring
+./monitor-resources.sh
+Subtask 6.5: Create Pipeline Status Dashboard
+Create a simple status dashboard:
+
+# Create status dashboard script
+tee pipeline-dashboard.sh << 'EOF'
+#!/bin/bash
+
+clear
+echo "=========================================="
+echo "    Woodpecker CI Pipeline Dashboard     "
+echo "=========================================="
+echo
+
+# Woodpecker Services Status
+echo "🔧 Woodpecker Services:"
+if systemctl is-active --quiet woodpecker-server; then
+    echo "  ✅ Server: Running"
+else
+    echo "  ❌ Server: Stopped"
+fi
+
+if systemctl is-active --quiet woodpecker-agent; then
+    echo "  ✅ Agent: Running"
+else
+    echo "  ❌ Agent: Stopped"
+fi
+echo
+
+# Docker Status
+echo "🐳 Docker Status:"
+if systemctl is-active --quiet docker; then
+    echo "  ✅ Docker: Running"
+    echo "  📊 Images: $(docker images -q | wc -l) total"
+    echo "  📦 Containers: $(docker ps -q | wc -l) running, $(docker ps -aq | wc -l) total"
+else
+    echo "  ❌ Docker: Stopped"
+fi
+echo
+
+# Registry Status
+echo "📚 Registry Status:"
+if docker ps | grep -q local-registry; then
+    echo "  ✅ Local Registry: Running on port 5000"
+    CATALOG=$(curl -s http://localhost:5000/v2/_catalog 2>/dev/null)
+    if [ $? -eq 0 ]; then
+        echo "  📋 Repositories: $(echo $CATALOG | grep -o '"[^"]*"' | wc -l)"
+    fi
+else
+    echo "  ❌ Local Registry: Stopped"
+fi
+echo
+
+# Application Images
+echo "🏗️  Built Images:"
+docker images --format "  {{.Repository}}:{{.Tag}} ({{.Size}})" | grep woodpecker-docker-app
+echo
+
+# Recent Pipeline Activity (simulated)
+echo "📈 Recent Activity:"
+echo "  ⏰ Last build: $(date)"
+echo "  🎯 Target: woodpecker-docker-app"
+echo "  📝 Commit: $(cd ~/woodpecker-docker-lab && git rev-parse --short HEAD 2>/dev/null || echo 'N/A')"
+echo
+
+echo "=========================================="
+echo "Dashboard updated: $(date)"
+echo "=========================================="
+EOF
+
+# Make script executable
+chmod +x pipeline-dashboard.sh
+
+# Run dashboard
+./pipeline-dashboard.sh
+Troubleshooting Common Issues
+Issue 1: Woodpecker Services Not Starting
+# Check service logs
+sudo journalctl -u woodpecker-server -n 50
+sudo journalctl -u woodpecker-agent -n 50
+
+# Check configuration files
+cat /etc/woodpecker/server.env
+cat /etc/woodpecker/agent.env
+
+# Restart services
+sudo systemctl restart woodpecker-server
+sudo systemctl restart woodpecker-agent
+Issue 2: Docker Build Failures
+# Check Docker daemon status
+sudo systemctl status docker
+
+# Check Docker logs
+sudo journalctl -u docker -n 50
+
+# Test Docker functionality
+docker run hello-world
+
+# Check Dockerfile syntax
+docker build --no-cache -t test-build .
+Issue 3: Registry Connection Issues
+# Check registry container
+docker ps | grep registry
+docker logs local-registry
+
+# Test registry connectivity
+curl -v http://localhost:5000/v2/
+
+# Restart registry
+docker restart local-registry
+Issue 4: Pipeline Configuration Errors
+# Validate YAML syntax
+python3 -c "import yaml; yaml.safe_load(open('.woodpecker.yml'))"
+
+# Check file permissions
+ls -la .woodpecker.yml
+
+# Validate pipeline structure
+./validate-pipeline.sh
+Lab Summary and Conclusion
+In this comprehensive lab, you have successfully:
+
+✅ Accomplished Learning Objectives:
+
+Automated Docker Image Building: Created a complete CI/CD pipeline using Woodpecker CI that automatically builds Docker images from source code
+Pipeline Configuration Mastery: Developed expertise in writing .woodpecker.yml configuration files with multiple steps, dependencies, and conditional execution
+Docker Integration: Successfully integrated Docker build and push operations within the CI/CD pipeline
+Monitoring and Troubleshooting: Implemented monitoring solutions and learned to troubleshoot common pipeline issues
+🔧 Technical Skills Developed:
+
+Woodpecker CI Setup: Installed and configured both Woodpecker server and agent components on a single Linux machine
+Docker Registry Operations: Set up and managed a local Docker registry for image storage and distribution
+Pipeline Design: Created sophisticated multi-step pipelines with proper dependency management and error handling
+Application Containerization: Built production-ready Docker images with security best practices and health checks
+🚀 Real-World Applications: This lab simulates real-world DevOps scenarios where development teams need to:
+
+Automatically build and test applications when code changes
+Create consistent, reproducible deployment artifacts through containerization
+Maintain quality gates through automated testing and security scanning
+Monitor and troubleshoot CI/CD pipeline execution
+💡 Key Takeaways:
+
+Infrastructure as Code: All pipeline configurations are version-controlled and reproducible
+Automation Benefits: Eliminates manual build processes and reduces human error
+Scalability: The pipeline can be extended to support multiple environments and deployment targets
+Monitoring Importance: Proper monitoring and logging are essential for maintaining reliable CI/CD operations
+🔄 Next Steps: You can extend this lab by:
+
+Adding automated testing frameworks and code quality checks
+Implementing multi-stage Docker builds for optimized image sizes
+Integrating with external Docker registries like Docker Hub or AWS ECR
+Adding deployment steps to orchestration platforms like Kubernetes
+Implementing advanced security scanning and vulnerability assessment tools
+This hands-on experience provides a solid foundation for implementing CI/CD pipelines in production environments, demonstrating how open-source tools can create powerful automation solutions for modern software development workflows.

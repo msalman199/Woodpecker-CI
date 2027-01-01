@@ -1,0 +1,76 @@
+version: '3.8'
+
+services:
+<<<<<<< HEAD
+  woodpecker-server:
+    image: woodpeckerci/woodpecker-server:latest
+    ports:
+      - "8000:8000"
+      - "9000:9000"
+    volumes:
+      - woodpecker-server-data:/var/lib/woodpecker/
+    environment:
+      - WOODPECKER_OPEN=true
+      - WOODPECKER_HOST=http://localhost:8000
+      - WOODPECKER_GITHUB=true
+      - WOODPECKER_GITHUB_CLIENT=${WOODPECKER_GITHUB_CLIENT}
+      - WOODPECKER_GITHUB_SECRET=${WOODPECKER_GITHUB_SECRET}
+      - WOODPECKER_AGENT_SECRET=Ov23lifjpL3cpjnHcMnz
+      - WOODPECKER_ADMIN=msalman199
+
+  woodpecker-agent:
+    image: woodpeckerci/woodpecker-agent:latest
+    command: agent
+    restart: always
+    depends_on:
+      - woodpecker-server
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - WOODPECKER_SERVER=woodpecker-server:9000
+      - WOODPECKER_AGENT_SECRET=your-secret-key-here
+
+volumes:
+  woodpecker-server-data:
+=======
+  app-blue:
+    build: .
+    container_name: app-blue
+    environment:
+      - PORT=3000
+      - APP_VERSION=${APP_VERSION:-v1.0.0}
+      - ENVIRONMENT=blue
+    ports:
+      - "3001:3000"
+    networks:
+      - app-network
+
+  app-green:
+    build: .
+    container_name: app-green
+    environment:
+      - PORT=3000
+      - APP_VERSION=${APP_VERSION:-v1.0.0}
+      - ENVIRONMENT=green
+    ports:
+      - "3002:3000"
+    networks:
+      - app-network
+
+  nginx:
+    image: nginx:alpine
+    container_name: nginx-lb
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - app-blue
+      - app-green
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge
+>>>>>>> 9637acb (Pipeline-ready blue-green deployment project)

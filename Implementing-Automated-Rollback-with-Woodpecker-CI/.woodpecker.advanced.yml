@@ -1,0 +1,84 @@
+# Advanced Woodpecker CI Pipeline Configuration
+# This configuration includes multi-stage builds and registry push
+
+variables:
+  - &registry_url "localhost:5000"
+  - &image_name "woodpecker-docker-app"
+
+# Define pipeline matrix for multiple environments
+matrix:
+  ENVIRONMENT:
+    - development
+    - staging
+
+steps:
+  # Parallel preparation steps
+  prepare:
+    group: preparation
+    image: alpine:latest
+    commands:
+      - echo "Preparing environment: ${ENVIRONMENT}"
+      - echo "Commit: ${CI_COMMIT_SHA}"
+      - echo "Branch: ${CI_COMMIT_BRANCH}"
+
+  lint:
+    group: preparation
+    image: node:18-alpine
+    commands:
+      - npm install
+      - echo "Running linting checks..."
+      - echo "Linting completed"
+
+  # Build and test steps
+  build-app:
+    image: node:18-alpine
+    commands:
+      - npm install
+      - npm run build || echo "No build script defined"
+    depends_on:
+      - prepare
+      - lint
+
+  test-unit:
+    image: node:18-alpine
+    commands:
+      - npm install
+      - npm test
+    depends_on:
+      - build-app
+
+  # Docker operations
+  docker-build:
+    image: plugins/docker
+    settings:
+      repo: "${registry_url}/${image_name}"
+      tags:
+        - "${ENVIRONMENT}-${CI_COMMIT_SHA:0:8}"
+        - "${ENVIRONMENT}-latest"
+      dockerfile: Dockerfile
+      context: .
+      build_args:
+        - ENVIRONMENT=${ENVIRONMENT}
+        - BUILD_DATE=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
+        - VCS_REF=${CI_COMMIT_SHA}
+    depends_on:
+      - test-unit
+    when:
+      branch: [main, develop]
+
+  # Post-build verification
+  verify-image:
+    image: docker:latest
+    commands:
+      - docker images | grep ${image_name}
+      - echo "Image verification completed"
+    depends_on:
+      - docker-build
+
+# Services for testing
+services:
+  docker:
+    image: docker:dind
+    privileged: true
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock

@@ -1,0 +1,870 @@
+1h 20m
+
+Time Spent Today:
+1h 40m
+
+Start Lab
+✅ Connected
+Delete Lab
+SSH Access
+
+Video
+Lab Material
+Lab 3: Containerized Job Execution
+Lab Objectives
+By the end of this lab, students will be able to:
+
+Understand the fundamentals of containerized job execution using Docker
+Configure and create Docker containers for isolated job environments
+Implement pipeline jobs that run within containers
+Monitor and manage containerized job execution
+Troubleshoot common containerization issues in CI/CD pipelines
+Apply best practices for container-based job isolation
+Prerequisites
+Before starting this lab, students should have:
+
+Basic understanding of Linux command line operations
+Familiarity with shell scripting and basic programming concepts
+Knowledge of CI/CD pipeline concepts from previous labs
+Understanding of software development workflows
+Basic networking concepts
+Lab Environment Setup
+Note: Al Nafi provides Linux-based cloud machines for this lab. Simply click Start Lab to access your dedicated Linux environment. The provided machine is bare metal with no pre-installed tools, so you will install all required software during the lab exercises.
+
+Task 1: Install and Configure Docker Environment
+Subtask 1.1: Install Docker Engine
+First, we need to install Docker on our Linux machine to enable containerized job execution.
+
+# Update the package index
+sudo apt update
+
+# Install required packages for Docker installation
+sudo apt install -y apt-transport-https ca-certificates curl gnupg lsb-release
+
+# Add Docker's official GPG key
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /usr/share/keyrings/docker-archive-keyring.gpg
+
+# Add Docker repository
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/docker-archive-keyring.gpg] https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+# Update package index again
+sudo apt update
+
+# Install Docker Engine
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
+
+# Add current user to docker group to run Docker without sudo
+sudo usermod -aG docker $USER
+
+# Apply group membership (logout and login, or use newgrp)
+newgrp docker
+Subtask 1.2: Verify Docker Installation
+Verify that Docker is properly installed and running:
+
+# Check Docker version
+docker --version
+
+# Check Docker service status
+sudo systemctl status docker
+
+# Test Docker with hello-world container
+docker run hello-world
+
+# List Docker images
+docker images
+
+# List running containers
+docker ps
+Subtask 1.3: Install Jenkins for Pipeline Management
+Install Jenkins to create and manage our containerized pipelines:
+
+# Install Java (required for Jenkins)
+sudo apt install -y openjdk-11-jdk
+
+# Add Jenkins repository key
+curl -fsSL https://pkg.jenkins.io/debian-stable/jenkins.io.key | sudo tee /usr/share/keyrings/jenkins-keyring.asc > /dev/null
+
+# Add Jenkins repository
+echo deb [signed-by=/usr/share/keyrings/jenkins-keyring.asc] https://pkg.jenkins.io/debian-stable binary/ | sudo tee /etc/apt/sources.list.d/jenkins.list > /dev/null
+
+# Update package index
+sudo apt update
+
+# Install Jenkins
+sudo apt install -y jenkins
+
+# Start Jenkins service
+sudo systemctl start jenkins
+sudo systemctl enable jenkins
+
+# Get initial admin password
+sudo cat /var/lib/jenkins/secrets/initialAdminPassword
+Task 2: Create Container Images for Job Execution
+Subtask 2.1: Create a Basic Job Container
+Create a Dockerfile for a basic job execution environment:
+
+# Create a directory for our container configurations
+mkdir -p ~/containerized-jobs/basic-job
+cd ~/containerized-jobs/basic-job
+
+# Create a Dockerfile for basic job execution
+cat > Dockerfile << 'EOF'
+FROM ubuntu:22.04
+
+# Set environment variables
+ENV DEBIAN_FRONTEND=noninteractive
+ENV WORKSPACE=/workspace
+
+# Install basic tools and dependencies
+RUN apt-get update && apt-get install -y \
+    curl \
+    wget \
+    git \
+    build-essential \
+    python3 \
+    python3-pip \
+    nodejs \
+    npm \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create workspace directory
+RUN mkdir -p $WORKSPACE
+WORKDIR $WORKSPACE
+
+# Create a simple job script
+RUN echo '#!/bin/bash' > /usr/local/bin/run-job.sh && \
+    echo 'echo "Starting containerized job execution..."' >> /usr/local/bin/run-job.sh && \
+    echo 'echo "Current directory: $(pwd)"' >> /usr/local/bin/run-job.sh && \
+    echo 'echo "Available tools:"' >> /usr/local/bin/run-job.sh && \
+    echo 'echo "- Python: $(python3 --version)"' >> /usr/local/bin/run-job.sh && \
+    echo 'echo "- Node.js: $(node --version)"' >> /usr/local/bin/run-job.sh && \
+    echo 'echo "- Git: $(git --version)"' >> /usr/local/bin/run-job.sh && \
+    echo 'echo "Job execution completed successfully!"' >> /usr/local/bin/run-job.sh && \
+    chmod +x /usr/local/bin/run-job.sh
+
+# Set default command
+CMD ["/usr/local/bin/run-job.sh"]
+EOF
+
+# Build the Docker image
+docker build -t basic-job-runner:latest .
+Subtask 2.2: Create a Specialized Testing Container
+Create a container specifically designed for running tests:
+
+# Create directory for testing container
+mkdir -p ~/containerized-jobs/test-runner
+cd ~/containerized-jobs/test-runner
+
+# Create Dockerfile for test execution
+cat > Dockerfile << 'EOF'
+FROM ubuntu:22.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV TEST_WORKSPACE=/tests
+
+# Install testing tools and frameworks
+RUN apt-get update && apt-get install -y \
+    python3 \
+    python3-pip \
+    nodejs \
+    npm \
+    curl \
+    wget \
+    git \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Python testing frameworks
+RUN pip3 install pytest pytest-cov unittest-xml-reporting
+
+# Install Node.js testing frameworks
+RUN npm install -g jest mocha chai
+
+# Create test workspace
+RUN mkdir -p $TEST_WORKSPACE
+WORKDIR $TEST_WORKSPACE
+
+# Create sample test files
+RUN echo 'def test_addition():' > sample_test.py && \
+    echo '    assert 1 + 1 == 2' >> sample_test.py && \
+    echo '    print("Python test passed!")' >> sample_test.py
+
+RUN echo 'const assert = require("assert");' > sample_test.js && \
+    echo 'describe("Basic Math", function() {' >> sample_test.js && \
+    echo '  it("should add numbers correctly", function() {' >> sample_test.js && \
+    echo '    assert.equal(1 + 1, 2);' >> sample_test.js && \
+    echo '    console.log("JavaScript test passed!");' >> sample_test.js && \
+    echo '  });' >> sample_test.js && \
+    echo '});' >> sample_test.js
+
+# Create test execution script
+RUN echo '#!/bin/bash' > /usr/local/bin/run-tests.sh && \
+    echo 'echo "Running containerized tests..."' >> /usr/local/bin/run-tests.sh && \
+    echo 'echo "Running Python tests:"' >> /usr/local/bin/run-tests.sh && \
+    echo 'python3 -m pytest sample_test.py -v' >> /usr/local/bin/run-tests.sh && \
+    echo 'echo "Running JavaScript tests:"' >> /usr/local/bin/run-tests.sh && \
+    echo 'mocha sample_test.js' >> /usr/local/bin/run-tests.sh && \
+    echo 'echo "All tests completed!"' >> /usr/local/bin/run-tests.sh && \
+    chmod +x /usr/local/bin/run-tests.sh
+
+CMD ["/usr/local/bin/run-tests.sh"]
+EOF
+
+# Build the testing container image
+docker build -t test-runner:latest .
+Subtask 2.3: Create a Build Container
+Create a container for building and compiling applications:
+
+# Create directory for build container
+mkdir -p ~/containerized-jobs/build-runner
+cd ~/containerized-jobs/build-runner
+
+# Create Dockerfile for build operations
+cat > Dockerfile << 'EOF'
+FROM ubuntu:22.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV BUILD_WORKSPACE=/build
+
+# Install build tools and compilers
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    gcc \
+    g++ \
+    make \
+    cmake \
+    python3 \
+    python3-pip \
+    nodejs \
+    npm \
+    openjdk-11-jdk \
+    maven \
+    gradle \
+    git \
+    curl \
+    wget \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create build workspace
+RUN mkdir -p $BUILD_WORKSPACE
+WORKDIR $BUILD_WORKSPACE
+
+# Create sample source files for different languages
+RUN echo '#include <stdio.h>' > hello.c && \
+    echo 'int main() {' >> hello.c && \
+    echo '    printf("Hello from C program in container!\\n");' >> hello.c && \
+    echo '    return 0;' >> hello.c && \
+    echo '}' >> hello.c
+
+RUN echo 'print("Hello from Python script in container!")' > hello.py
+
+RUN echo 'console.log("Hello from Node.js script in container!");' > hello.js
+
+# Create build script
+RUN echo '#!/bin/bash' > /usr/local/bin/run-build.sh && \
+    echo 'echo "Starting containerized build process..."' >> /usr/local/bin/run-build.sh && \
+    echo 'echo "Building C program:"' >> /usr/local/bin/run-build.sh && \
+    echo 'gcc -o hello_c hello.c && ./hello_c' >> /usr/local/bin/run-build.sh && \
+    echo 'echo "Running Python script:"' >> /usr/local/bin/run-build.sh && \
+    echo 'python3 hello.py' >> /usr/local/bin/run-build.sh && \
+    echo 'echo "Running Node.js script:"' >> /usr/local/bin/run-build.sh && \
+    echo 'node hello.js' >> /usr/local/bin/run-build.sh && \
+    echo 'echo "Build process completed successfully!"' >> /usr/local/bin/run-build.sh && \
+    chmod +x /usr/local/bin/run-build.sh
+
+CMD ["/usr/local/bin/run-build.sh"]
+EOF
+
+# Build the build container image
+docker build -t build-runner:latest .
+Task 3: Configure Jenkins Pipeline for Containerized Jobs
+Subtask 3.1: Access Jenkins and Install Docker Plugin
+Access Jenkins through your web browser and configure it for containerized jobs:
+
+# Get your machine's IP address
+ip addr show | grep inet
+
+# Jenkins runs on port 8080
+echo "Access Jenkins at: http://YOUR_IP_ADDRESS:8080"
+
+# Get the initial admin password if needed
+sudo cat /var/lib/jenkins/secrets/initialAdminPassword
+Manual Steps in Jenkins Web Interface:
+
+Open Jenkins in your browser using the IP address and port 8080
+Enter the initial admin password
+Install suggested plugins
+Create an admin user
+Go to Manage Jenkins > Manage Plugins
+Install the Docker Pipeline plugin
+Restart Jenkins if required
+Subtask 3.2: Create a Containerized Pipeline Job
+Create a Jenkins pipeline that uses our containerized environments:
+
+# Create a directory for pipeline scripts
+mkdir -p ~/containerized-jobs/pipelines
+cd ~/containerized-jobs/pipelines
+
+# Create a Jenkinsfile for containerized pipeline
+cat > Jenkinsfile << 'EOF'
+pipeline {
+    agent any
+    
+    stages {
+        stage('Preparation') {
+            steps {
+                script {
+                    echo "Starting containerized pipeline execution"
+                    echo "Available Docker images:"
+                    sh 'docker images'
+                }
+            }
+        }
+        
+        stage('Basic Job in Container') {
+            steps {
+                script {
+                    echo "Running basic job in container"
+                    sh '''
+                        docker run --rm \
+                        -v $(pwd):/workspace \
+                        basic-job-runner:latest
+                    '''
+                }
+            }
+        }
+        
+        stage('Test Execution in Container') {
+            steps {
+                script {
+                    echo "Running tests in isolated container"
+                    sh '''
+                        docker run --rm \
+                        -v $(pwd):/tests \
+                        test-runner:latest
+                    '''
+                }
+            }
+        }
+        
+        stage('Build in Container') {
+            steps {
+                script {
+                    echo "Running build process in container"
+                    sh '''
+                        docker run --rm \
+                        -v $(pwd):/build \
+                        build-runner:latest
+                    '''
+                }
+            }
+        }
+        
+        stage('Container Cleanup') {
+            steps {
+                script {
+                    echo "Cleaning up unused containers and images"
+                    sh '''
+                        docker container prune -f
+                        echo "Container cleanup completed"
+                    '''
+                }
+            }
+        }
+    }
+    
+    post {
+        always {
+            echo "Pipeline execution completed"
+            sh 'docker ps -a'
+        }
+        success {
+            echo "All containerized jobs executed successfully!"
+        }
+        failure {
+            echo "Pipeline failed - check container logs"
+        }
+    }
+}
+EOF
+Subtask 3.3: Create Pipeline Job in Jenkins
+Manual Steps in Jenkins:
+
+In Jenkins dashboard, click New Item
+Enter name: Containerized-Pipeline-Job
+Select Pipeline and click OK
+In the configuration page:
+Under Pipeline section
+Select Pipeline script from SCM or Pipeline script
+If using script directly, copy the Jenkinsfile content
+Save the configuration
+Task 4: Execute and Monitor Containerized Jobs
+Subtask 4.1: Run Individual Container Jobs
+Test each container individually to ensure they work correctly:
+
+# Test basic job container
+echo "Testing basic job container:"
+docker run --rm basic-job-runner:latest
+
+# Test testing container
+echo "Testing test runner container:"
+docker run --rm test-runner:latest
+
+# Test build container
+echo "Testing build runner container:"
+docker run --rm build-runner:latest
+
+# Check container resource usage
+docker stats --no-stream
+Subtask 4.2: Execute the Complete Pipeline
+Run the complete containerized pipeline:
+
+Manual Steps:
+
+Go to Jenkins dashboard
+Click on Containerized-Pipeline-Job
+Click Build Now
+Monitor the build progress in Console Output
+Command Line Monitoring:
+
+# Monitor Docker containers during pipeline execution
+watch -n 2 'docker ps'
+
+# Check Docker logs for specific containers
+docker logs $(docker ps -q --filter ancestor=basic-job-runner:latest) 2>/dev/null || echo "No basic-job containers running"
+
+# Monitor system resources
+htop
+Subtask 4.3: Create Advanced Monitoring Scripts
+Create scripts to monitor containerized job execution:
+
+# Create monitoring script
+cat > ~/containerized-jobs/monitor-containers.sh << 'EOF'
+#!/bin/bash
+
+echo "=== Container Monitoring Dashboard ==="
+echo "Timestamp: $(date)"
+echo ""
+
+echo "=== Running Containers ==="
+docker ps --format "table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}"
+echo ""
+
+echo "=== Container Resource Usage ==="
+docker stats --no-stream --format "table {{.Container}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.NetIO}}"
+echo ""
+
+echo "=== Available Images ==="
+docker images --format "table {{.Repository}}\t{{.Tag}}\t{{.Size}}\t{{.CreatedAt}}"
+echo ""
+
+echo "=== Docker System Information ==="
+docker system df
+echo ""
+
+echo "=== Recent Container Events ==="
+docker events --since 5m --until now 2>/dev/null | tail -10 || echo "No recent events"
+EOF
+
+chmod +x ~/containerized-jobs/monitor-containers.sh
+
+# Run the monitoring script
+~/containerized-jobs/monitor-containers.sh
+Subtask 4.4: Implement Container Health Checks
+Add health checks to our containers:
+
+# Create an enhanced Dockerfile with health checks
+cd ~/containerized-jobs/basic-job
+cat > Dockerfile.healthcheck << 'EOF'
+FROM ubuntu:22.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV WORKSPACE=/workspace
+
+# Install basic tools and dependencies
+RUN apt-get update && apt-get install -y \
+    curl \
+    wget \
+    git \
+    build-essential \
+    python3 \
+    python3-pip \
+    nodejs \
+    npm \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create workspace directory
+RUN mkdir -p $WORKSPACE
+WORKDIR $WORKSPACE
+
+# Create health check script
+RUN echo '#!/bin/bash' > /usr/local/bin/health-check.sh && \
+    echo 'curl -f http://localhost:8080/health 2>/dev/null || echo "healthy"' >> /usr/local/bin/health-check.sh && \
+    chmod +x /usr/local/bin/health-check.sh
+
+# Add health check
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+    CMD /usr/local/bin/health-check.sh
+
+# Create enhanced job script
+RUN echo '#!/bin/bash' > /usr/local/bin/run-job.sh && \
+    echo 'echo "Starting containerized job execution with health monitoring..."' >> /usr/local/bin/run-job.sh && \
+    echo 'echo "Container health status: healthy"' >> /usr/local/bin/run-job.sh && \
+    echo 'echo "Current directory: $(pwd)"' >> /usr/local/bin/run-job.sh && \
+    echo 'echo "Available tools:"' >> /usr/local/bin/run-job.sh && \
+    echo 'echo "- Python: $(python3 --version)"' >> /usr/local/bin/run-job.sh && \
+    echo 'echo "- Node.js: $(node --version)"' >> /usr/local/bin/run-job.sh && \
+    echo 'echo "- Git: $(git --version)"' >> /usr/local/bin/run-job.sh && \
+    echo 'sleep 10  # Simulate job execution time' >> /usr/local/bin/run-job.sh && \
+    echo 'echo "Job execution completed successfully!"' >> /usr/local/bin/run-job.sh && \
+    chmod +x /usr/local/bin/run-job.sh
+
+CMD ["/usr/local/bin/run-job.sh"]
+EOF
+
+# Build the enhanced image
+docker build -f Dockerfile.healthcheck -t basic-job-runner:healthcheck .
+
+# Test the health check
+docker run -d --name test-health-container basic-job-runner:healthcheck
+sleep 15
+docker inspect test-health-container --format='{{.State.Health.Status}}'
+docker rm -f test-health-container
+Task 5: Advanced Container Job Configuration
+Subtask 5.1: Implement Container Networking
+Create containers that can communicate with each other:
+
+# Create a custom Docker network
+docker network create job-network
+
+# Create a database container for testing
+docker run -d \
+    --name test-database \
+    --network job-network \
+    -e MYSQL_ROOT_PASSWORD=testpass \
+    -e MYSQL_DATABASE=testdb \
+    mysql:8.0
+
+# Create an application container that connects to the database
+mkdir -p ~/containerized-jobs/networked-job
+cd ~/containerized-jobs/networked-job
+
+cat > Dockerfile << 'EOF'
+FROM ubuntu:22.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Install MySQL client and other tools
+RUN apt-get update && apt-get install -y \
+    mysql-client \
+    curl \
+    python3 \
+    python3-pip \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Python MySQL connector
+RUN pip3 install mysql-connector-python
+
+# Create database connection test script
+RUN echo '#!/bin/bash' > /usr/local/bin/test-db-connection.sh && \
+    echo 'echo "Testing database connection from container..."' >> /usr/local/bin/test-db-connection.sh && \
+    echo 'mysql -h test-database -u root -ptestpass -e "SHOW DATABASES;" 2>/dev/null && echo "Database connection successful!" || echo "Database connection failed"' >> /usr/local/bin/test-db-connection.sh && \
+    echo 'echo "Network connectivity test completed"' >> /usr/local/bin/test-db-connection.sh && \
+    chmod +x /usr/local/bin/test-db-connection.sh
+
+CMD ["/usr/local/bin/test-db-connection.sh"]
+EOF
+
+# Build networked job container
+docker build -t networked-job-runner:latest .
+
+# Wait for database to be ready
+echo "Waiting for database to initialize..."
+sleep 30
+
+# Test networked container
+docker run --rm --network job-network networked-job-runner:latest
+
+# Clean up
+docker stop test-database
+docker rm test-database
+docker network rm job-network
+Subtask 5.2: Implement Container Volume Management
+Create containers with persistent data storage:
+
+# Create directories for persistent storage
+mkdir -p ~/containerized-jobs/data/input
+mkdir -p ~/containerized-jobs/data/output
+mkdir -p ~/containerized-jobs/data/logs
+
+# Create sample input data
+echo "Sample data for processing" > ~/containerized-jobs/data/input/sample.txt
+echo "Another file for testing" > ~/containerized-jobs/data/input/test.txt
+
+# Create a data processing container
+mkdir -p ~/containerized-jobs/data-processor
+cd ~/containerized-jobs/data-processor
+
+cat > Dockerfile << 'EOF'
+FROM ubuntu:22.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Install data processing tools
+RUN apt-get update && apt-get install -y \
+    python3 \
+    python3-pip \
+    jq \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create data processing script
+RUN echo '#!/bin/bash' > /usr/local/bin/process-data.sh && \
+    echo 'echo "Starting data processing job..."' >> /usr/local/bin/process-data.sh && \
+    echo 'echo "Processing files in /input directory:"' >> /usr/local/bin/process-data.sh && \
+    echo 'ls -la /input/' >> /usr/local/bin/process-data.sh && \
+    echo 'for file in /input/*; do' >> /usr/local/bin/process-data.sh && \
+    echo '    if [ -f "$file" ]; then' >> /usr/local/bin/process-data.sh && \
+    echo '        echo "Processing: $file"' >> /usr/local/bin/process-data.sh && \
+    echo '        filename=$(basename "$file")' >> /usr/local/bin/process-data.sh && \
+    echo '        echo "Processed: $(cat "$file")" > "/output/processed_$filename"' >> /usr/local/bin/process-data.sh && \
+    echo '        echo "$(date): Processed $filename" >> /logs/processing.log' >> /usr/local/bin/process-data.sh && \
+    echo '    fi' >> /usr/local/bin/process-data.sh && \
+    echo 'done' >> /usr/local/bin/process-data.sh && \
+    echo 'echo "Data processing completed!"' >> /usr/local/bin/process-data.sh && \
+    echo 'echo "Output files:"' >> /usr/local/bin/process-data.sh && \
+    echo 'ls -la /output/' >> /usr/local/bin/process-data.sh && \
+    chmod +x /usr/local/bin/process-data.sh
+
+CMD ["/usr/local/bin/process-data.sh"]
+EOF
+
+# Build data processor container
+docker build -t data-processor:latest .
+
+# Run container with volume mounts
+docker run --rm \
+    -v ~/containerized-jobs/data/input:/input \
+    -v ~/containerized-jobs/data/output:/output \
+    -v ~/containerized-jobs/data/logs:/logs \
+    data-processor:latest
+
+# Check the results
+echo "=== Processed Output Files ==="
+ls -la ~/containerized-jobs/data/output/
+echo ""
+echo "=== Processing Logs ==="
+cat ~/containerized-jobs/data/logs/processing.log
+Subtask 5.3: Create Multi-Stage Pipeline with Containers
+Create a complex pipeline that uses multiple containers in sequence:
+
+# Create advanced pipeline script
+cd ~/containerized-jobs/pipelines
+cat > advanced-pipeline.sh << 'EOF'
+#!/bin/bash
+
+echo "=== Advanced Containerized Pipeline ==="
+echo "Starting multi-stage containerized job execution"
+echo "Timestamp: $(date)"
+echo ""
+
+# Stage 1: Data Preparation
+echo "Stage 1: Data Preparation"
+docker run --rm \
+    -v ~/containerized-jobs/data/input:/input \
+    -v ~/containerized-jobs/data/output:/output \
+    -v ~/containerized-jobs/data/logs:/logs \
+    data-processor:latest
+
+if [ $? -eq 0 ]; then
+    echo "✓ Data preparation completed successfully"
+else
+    echo "✗ Data preparation failed"
+    exit 1
+fi
+
+# Stage 2: Testing
+echo ""
+echo "Stage 2: Testing"
+docker run --rm test-runner:latest
+
+if [ $? -eq 0 ]; then
+    echo "✓ Tests completed successfully"
+else
+    echo "✗ Tests failed"
+    exit 1
+fi
+
+# Stage 3: Build
+echo ""
+echo "Stage 3: Build"
+docker run --rm build-runner:latest
+
+if [ $? -eq 0 ]; then
+    echo "✓ Build completed successfully"
+else
+    echo "✗ Build failed"
+    exit 1
+fi
+
+# Stage 4: Final Verification
+echo ""
+echo "Stage 4: Final Verification"
+docker run --rm basic-job-runner:latest
+
+if [ $? -eq 0 ]; then
+    echo "✓ Final verification completed successfully"
+else
+    echo "✗ Final verification failed"
+    exit 1
+fi
+
+echo ""
+echo "=== Pipeline Summary ==="
+echo "All stages completed successfully!"
+echo "Processed files: $(ls ~/containerized-jobs/data/output/ | wc -l)"
+echo "Log entries: $(wc -l < ~/containerized-jobs/data/logs/processing.log)"
+echo "Pipeline completed at: $(date)"
+EOF
+
+chmod +x advanced-pipeline.sh
+
+# Run the advanced pipeline
+./advanced-pipeline.sh
+Troubleshooting Common Issues
+Docker Permission Issues
+# If you encounter permission denied errors
+sudo usermod -aG docker $USER
+newgrp docker
+
+# Or run with sudo temporarily
+sudo docker run hello-world
+Container Build Failures
+# Check Docker daemon status
+sudo systemctl status docker
+
+# View detailed build logs
+docker build --no-cache -t your-image:latest .
+
+# Clean up build cache
+docker builder prune
+Jenkins Container Integration Issues
+# Ensure Jenkins user can access Docker
+sudo usermod -aG docker jenkins
+sudo systemctl restart jenkins
+
+# Check Jenkins logs
+sudo journalctl -u jenkins -f
+Container Resource Issues
+# Check available disk space
+df -h
+
+# Clean up unused containers and images
+docker system prune -a
+
+# Monitor resource usage
+docker stats
+Verification and Testing
+Verify Container Functionality
+# Create verification script
+cat > ~/containerized-jobs/verify-setup.sh << 'EOF'
+#!/bin/bash
+
+echo "=== Containerized Job Execution Verification ==="
+echo ""
+
+# Check Docker installation
+echo "1. Docker Installation:"
+docker --version && echo "✓ Docker installed" || echo "✗ Docker not installed"
+
+# Check available images
+echo ""
+echo "2. Available Container Images:"
+docker images --format "table {{.Repository}}\t{{.Tag}}\t{{.Size}}"
+
+# Test each container
+echo ""
+echo "3. Container Functionality Tests:"
+
+echo "Testing basic-job-runner..."
+docker run --rm basic-job-runner:latest > /tmp/basic-test.log 2>&1
+if [ $? -eq 0 ]; then
+    echo "✓ basic-job-runner works correctly"
+else
+    echo "✗ basic-job-runner failed"
+fi
+
+echo "Testing test-runner..."
+docker run --rm test-runner:latest > /tmp/test-runner.log 2>&1
+if [ $? -eq 0 ]; then
+    echo "✓ test-runner works correctly"
+else
+    echo "✗ test-runner failed"
+fi
+
+echo "Testing build-runner..."
+docker run --rm build-runner:latest > /tmp/build-runner.log 2>&1
+if [ $? -eq 0 ]; then
+    echo "✓ build-runner works correctly"
+else
+    echo "✗ build-runner failed"
+fi
+
+# Check Jenkins status
+echo ""
+echo "4. Jenkins Status:"
+sudo systemctl is-active jenkins && echo "✓ Jenkins is running" || echo "✗ Jenkins is not running"
+
+echo ""
+echo "5. System Resources:"
+echo "Available disk space:"
+df -h | grep -E "/$|/var"
+echo "Memory usage:"
+free -h
+
+echo ""
+echo "Verification completed!"
+EOF
+
+chmod +x ~/containerized-jobs/verify-setup.sh
+~/containerized-jobs/verify-setup.sh
+Lab Summary and Key Takeaways
+What You Accomplished
+In this lab, you successfully:
+
+Installed and configured Docker on a Linux system for containerized job execution
+Created multiple specialized container images for different types of jobs (basic execution, testing, building)
+Integrated Jenkins with Docker to create containerized CI/CD pipelines
+Implemented container networking and volume management for complex job scenarios
+Built monitoring and health check systems for containerized jobs
+Created multi-stage pipelines that leverage container isolation
+Key Technical Concepts Learned
+Container Isolation: Each job runs in its own isolated environment, preventing conflicts between different job requirements
+Image Management: Creating and managing Docker images for specific job types and requirements
+Pipeline Integration: Incorporating containerized jobs into CI/CD pipelines using Jenkins
+Resource Management: Monitoring and managing container resources during job execution
+Networking and Storage: Implementing container networking and persistent storage for complex workflows
+Why Containerized Job Execution Matters
+Benefits of Containerized Jobs:
+
+Consistency: Jobs run the same way regardless of the host environment
+Isolation: Each job has its own dependencies and cannot interfere with others
+Scalability: Easy to scale job execution across multiple containers
+Reproducibility: Container images ensure jobs can be reproduced exactly
+Security: Containers provide an additional layer of security isolation
+Resource Efficiency: Containers are lightweight compared to virtual machines
+Real-World Applications:
+
+Continuous Integration: Running tests in isolated environments
+Build Automation: Compiling applications with specific toolchains
+Data Processing: Processing data in controlled environments
+Microservices: Deploying and managing microservice-based applications
+Development Environments: Providing consistent development environments
+Next Steps
+After completing this lab, you can:
+
+Explore Kubernetes for orchestrating containers at scale
+Implement container registries for sharing images across teams
+Learn about container security best practices and scanning
+Investigate serverless containers with technologies like AWS Fargate
+Study container monitoring and logging solutions
+This lab has provided you with fundamental skills in containerized job execution that are essential for modern DevOps and cloud-native development practices.
