@@ -1,6 +1,6 @@
 {
   "name": "sample-webapp",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Sample web application for CI/CD versioning and rollback testing",
   "main": "app.js",
   "scripts": {
